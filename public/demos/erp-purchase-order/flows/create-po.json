@@ -1,0 +1,86 @@
+{
+  "flowId": "create-po",
+  "title": "Create a Purchase Order",
+  "description": "Walk through creating a multi-item Purchase Order and see real-world ERP consequences if any field or table row is incomplete.",
+  "steps": [
+    {
+      "id": "open-inventory-menu",
+      "title": "Open Inventory Management",
+      "target": "[data-id=\"menu-inventory\"]",
+      "instruction": null,
+      "advanceOn": "click"
+    },
+    {
+      "id": "select-purchase-order",
+      "title": "Select Purchase Order",
+      "target": "[data-id=\"submenu-purchase-order\"]",
+      "instruction": "Open the Purchase Order workspace from the Inventory submenu.",
+      "advanceOn": "click",
+      "waitForVisible": true
+    },
+    {
+      "id": "open-po-modal",
+      "title": "Click + New Purchase Order",
+      "target": "[data-id=\"btn-new-po\"]",
+      "instruction": "Launch the Purchase Order creation popup.",
+      "advanceOn": "click"
+    },
+    {
+      "id": "fill-and-save-po",
+      "title": "Add Line Items & Save Purchase Order",
+      "target": "[data-id=\"po-save-btn\"]",
+      "instruction": "Select a Vendor, add one or more line items in the table (Item, Qty, Unit Price), scroll down for Delivery Date, and click Save.",
+      "advanceOn": "click",
+      "validations": [
+        {
+          "field": "po-vendor",
+          "label": "Vendor",
+          "rule": "required",
+          "message": "No vendor was selected.",
+          "consequence": "In real ERP, an unassigned PO cannot route to Procurement Approval or generate a legal supplier order."
+        },
+        {
+          "field": "po-delivery-date",
+          "label": "Expected Delivery Date",
+          "rule": "required",
+          "message": "Expected Delivery Date was missed.",
+          "consequence": "Dock scheduling and downstream production planning lose visibility into when stock arrives."
+        }
+      ],
+      "tableValidations": [
+        {
+          "table": "po-lines",
+          "label": "Order Line Items",
+          "minRows": 1,
+          "emptyMessage": "No line items were added to the Purchase Order.",
+          "emptyConsequence": "A Purchase Order with zero line items cannot be approved or received at the warehouse.",
+          "rowRules": [
+            {
+              "field": "item",
+              "label": "Item / SKU",
+              "rule": "required",
+              "message": "Item / SKU is empty on this line.",
+              "consequence": "Warehouse receiving clerks will not know which SKU to inspect or allocate to bins on arrival."
+            },
+            {
+              "field": "qty",
+              "label": "Quantity",
+              "rule": "min",
+              "value": 1,
+              "message": "Quantity must be at least 1.",
+              "consequence": "A zero-quantity line blocks replenishment alerts while leaving stock critically low."
+            },
+            {
+              "field": "price",
+              "label": "Unit Price",
+              "rule": "min",
+              "value": 0.01,
+              "message": "Unit Price must be greater than 0.",
+              "consequence": "Accounts Payable cannot match the vendor invoice during 3-way PO reconciliation."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

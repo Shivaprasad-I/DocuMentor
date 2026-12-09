@@ -1,0 +1,224 @@
+<div class="shell">
+  <!-- Top Toolbar -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="favicon.svg" alt="InteractiveDocumentor" class="brand-logo" />
+      <div>
+        <div class="brand-name">InteractiveDocumentor</div>
+        <div class="brand-sub">Learn software by making mistakes — without real-world consequences</div>
+      </div>
+    </div>
+
+    <div class="toolbar-controls">
+      <label class="control-group">
+        <span>Demo</span>
+        <select [value]="activeBundle()?.id ?? ''" (change)="onSelectDemo($event)">
+          @for (demo of demos(); track demo.id) {
+            <option [value]="demo.id">{{ demo.title }}</option>
+          }
+        </select>
+      </label>
+
+      @if (activeBundle(); as bundle) {
+        <label class="control-group">
+          <span>Use Case</span>
+          <select [value]="activeFlow()?.flowId ?? ''" (change)="onSelectFlow($event)">
+            @for (flow of bundle.flows; track flow.flowId) {
+              <option [value]="flow.flowId">{{ flow.title }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      <label class="btn btn-outline file-btn">
+        Open Local Folder
+        <input
+          type="file"
+          webkitdirectory
+          multiple
+          hidden
+          (change)="onLocalFolderPicked($event)"
+        />
+      </label>
+
+      <div class="mode-switch" role="group" aria-label="Interaction mode">
+        <button
+          type="button"
+          [class.active]="mode() === 'guided'"
+          (click)="setMode('guided')"
+          title="Glows the next step while keeping the whole application interactive"
+        >
+          Guided
+        </button>
+        <button
+          type="button"
+          [class.active]="mode() === 'sandbox'"
+          (click)="setMode('sandbox')"
+          title="Hide step hints and try from memory (still catches mistakes & consequences)"
+        >
+          Sandbox
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline" (click)="resetFlow()">
+        Reset
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline"
+        [class.btn-active]="showLogDrawer()"
+        (click)="toggleLogDrawer()"
+      >
+        NgRx Log ({{ activityLog().length }})
+      </button>
+    </div>
+  </header>
+
+  @if (bundleError(); as err) {
+    <div class="error-banner">{{ err }}</div>
+  }
+
+  <div class="workspace">
+    <!-- Left Step Guide Sidebar -->
+    <aside class="sidebar">
+      @if (activeFlow(); as flow) {
+        <div class="sidebar-header">
+          <div class="bundle-badge">
+            {{ activeBundle()?.source === 'local-folder' ? 'Local Folder' : 'Static Bundle' }}
+          </div>
+          <h1>{{ flow.title }}</h1>
+          @if (flow.description) {
+            <p>{{ flow.description }}</p>
+          }
+
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span>Progress</span>
+              <span>{{ progressPercent() }}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+            </div>
+          </div>
+        </div>
+
+        <ol class="step-list">
+          @for (step of flow.steps; track step.id; let i = $index) {
+            <li
+              class="step-item"
+              [class.completed]="status() === 'completed' || i < currentStepIndex()"
+              [class.active]="status() !== 'completed' && i === currentStepIndex()"
+            >
+              <span class="step-num">
+                @if (status() === 'completed' || i < currentStepIndex()) {
+                  ✓
+                } @else {
+                  {{ i + 1 }}
+                }
+              </span>
+              <div class="step-body">
+                <div class="step-title">{{ step.title }}</div>
+                @if (step.instruction) {
+                  <div class="step-desc">{{ step.instruction }}</div>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+
+        <div class="sidebar-footer">
+          <div class="stat-pill" [class.has-mistakes]="mistakes().length > 0">
+            Mistakes Caught: <strong>{{ mistakes().length }}</strong>
+          </div>
+        </div>
+      } @else if (loading()) {
+        <div class="empty-side">Loading demo bundle...</div>
+      }
+    </aside>
+
+    <!-- Center Interactive Application Stage -->
+    <main class="stage-container" #stageContainer>
+      @if (safeSrcDoc(); as srcDoc) {
+        @for (rev of [iframeRevision()]; track rev) {
+          <iframe
+            #appIframe
+            class="app-iframe"
+            title="Interactive Application Replica"
+            sandbox="allow-scripts allow-forms"
+            [srcdoc]="srcDoc"
+          ></iframe>
+        }
+
+        <app-stage-overlay
+          [step]="currentStep()"
+          [stepIndex]="currentStepIndex()"
+          [totalSteps]="totalSteps()"
+          [mode]="mode()"
+          [targetStatus]="targetStatus()"
+          [stageWidth]="stageWidth()"
+          [stageHeight]="stageHeight()"
+          (scrollToTarget)="onScrollToTarget()"
+        />
+
+        @if (activeConsequence(); as consequence) {
+          <app-consequence-modal
+            [consequence]="consequence"
+            (dismissToFix)="onDismissConsequence()"
+            (restartFlow)="resetFlow()"
+            (continueAnyway)="onContinueAnyway()"
+          />
+        }
+
+        @if (status() === 'completed') {
+          <div class="completion-card">
+            <div class="completion-badge">Walkthrough Complete</div>
+            <h2>You finished "{{ activeFlow()?.title }}"</h2>
+            <p>
+              Recorded mistakes: <strong>{{ mistakes().length }}</strong>.
+              @if (mistakes().length === 0) {
+                Clean run with zero missed fields or off-path clicks!
+              } @else {
+                Review what tripped you up below or replay to master it.
+              }
+            </p>
+            @if (mistakes().length > 0) {
+              <ul class="mistake-summary">
+                @for (m of mistakes(); track $index) {
+                  <li>
+                    <strong>{{ m.stepTitle }}:</strong> {{ m.summary }}
+                  </li>
+                }
+              </ul>
+            }
+            <button type="button" class="btn btn-primary" (click)="resetFlow()">
+              Play Again
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="empty-stage">
+          Select a demo above or open a local demo folder to start.
+        </div>
+      }
+    </main>
+
+    <!-- Optional Right NgRx / Bridge Event Drawer -->
+    @if (showLogDrawer()) {
+      <aside class="log-drawer">
+        <div class="drawer-header">
+          <h3>NgRx &amp; Bridge Log</h3>
+          <button type="button" class="close-btn" (click)="toggleLogDrawer()">×</button>
+        </div>
+        <ul class="log-list">
+          @for (item of activityLog(); track item.id) {
+            <li class="log-item" [attr.data-kind]="item.kind">
+              <div class="log-title">{{ item.label }}</div>
+              <div class="log-detail">{{ item.detail }}</div>
+            </li>
+          }
+        </ul>
+      </aside>
+    }
+  </div>
+</div>

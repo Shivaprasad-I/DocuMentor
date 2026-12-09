@@ -1,0 +1,43 @@
+<div class="overlay-root">
+  <!-- Non-blocking floating step badge / callout -->
+  @if (step(); as currentStep) {
+    @if (calloutPosition(); as pos) {
+      <div
+        class="step-callout"
+        [class.compact]="!currentStep.instruction"
+        [style.top.px]="pos.top"
+        [style.left.px]="pos.left"
+      >
+        <div class="callout-badge">
+          Step {{ stepIndex() + 1 }} of {{ totalSteps() }}
+        </div>
+        <div class="callout-title">{{ currentStep.title }}</div>
+        @if (currentStep.instruction) {
+          <p class="callout-desc">{{ currentStep.instruction }}</p>
+        }
+      </div>
+    }
+
+    <!-- Scroll-down hint inside scrollable area -->
+    @if (scrollHintPosition(); as scrollHint) {
+      <div
+        class="scroll-hint"
+        [style.top.px]="scrollHint.top"
+        [style.left.px]="scrollHint.left"
+      >
+        <span class="scroll-arrow">
+          @switch (scrollHint.direction) {
+            @case ('up') { ↑ }
+            @case ('left') { ← }
+            @case ('right') { → }
+            @default { ↓ }
+          }
+        </span>
+        <span>Scroll {{ scrollHint.direction }} in this area to find: <strong>{{ currentStep.title }}</strong></span>
+        <button type="button" class="scroll-btn" (click)="scrollToTarget.emit()">
+          Auto-scroll
+        </button>
+      </div>
+    }
+  }
+</div>

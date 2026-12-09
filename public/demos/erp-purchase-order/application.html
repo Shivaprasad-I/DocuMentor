@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acme ERP — Mock Application</title>
+  <link rel="stylesheet" href="application.css" />
+</head>
+<body>
+  <div class="erp-shell">
+    <!-- Left Navigation -->
+    <aside class="erp-sidebar">
+      <div class="erp-brand">Acme ERP v4</div>
+      <nav class="erp-nav">
+        <button type="button" class="nav-item active" data-id="menu-dashboard" data-nav="dashboard">
+          Dashboard
+        </button>
+
+        <div class="nav-group">
+          <button type="button" class="nav-item" data-id="menu-inventory">
+            <span>Inventory Management</span>
+            <span class="chevron" id="inv-chevron">▸</span>
+          </button>
+          <div class="submenu hidden" id="inventory-submenu">
+            <button type="button" class="sub-item" data-id="submenu-stock" data-nav="stock">
+              Stock Levels
+            </button>
+            <button type="button" class="sub-item" data-id="submenu-purchase-order" data-nav="po">
+              Purchase Order
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="nav-item" data-id="menu-accounting" data-nav="accounting">
+          Accounting
+        </button>
+        <button type="button" class="nav-item" data-id="menu-settings" data-nav="settings">
+          Settings
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Screen Area -->
+    <main class="erp-main">
+      <header class="erp-header">
+        <div id="screen-title" class="screen-title">Dashboard</div>
+        <div class="user-chip">Warehouse Ops • Demo Env</div>
+      </header>
+
+      <!-- Dashboard Screen -->
+      <section class="screen" id="screen-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Open Purchase Orders</div>
+            <div class="kpi-value" id="kpi-po-count">2</div>
+          </div>
+          <div class="kpi-card warn">
+            <div class="kpi-label">Low Stock SKUs</div>
+            <div class="kpi-value">3</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pending Approvals</div>
+            <div class="kpi-value">1</div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Welcome to Acme ERP</h3>
+          <p>Use the left navigation menu to manage inventory, stock levels, or purchase orders.</p>
+        </div>
+      </section>
+
+      <!-- Stock Levels Screen -->
+      <section class="screen hidden" id="screen-stock">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Warehouse Stock Levels</h3>
+            <button type="button" class="erp-btn secondary" data-id="btn-filter-low-stock" id="btn-filter-low">
+              Show Low Stock Only
+            </button>
+          </div>
+          <table class="erp-table" id="stock-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Item Name</th>
+                <th>On Hand</th>
+                <th>Reorder Point</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-low="true">
+                <td>SKU-104</td>
+                <td>Industrial Barcode Scanner</td>
+                <td>4</td>
+                <td>15</td>
+                <td><span class="pill danger">Low Stock</span></td>
+              </tr>
+              <tr data-low="false">
+                <td>SKU-209</td>
+                <td>Shipping Labels (Roll)</td>
+                <td>120</td>
+                <td>40</td>
+                <td><span class="pill ok">Healthy</span></td>
+              </tr>
+              <tr data-low="true">
+                <td>SKU-312</td>
+                <td>Heavy Duty Pallet Wrap</td>
+                <td>2</td>
+                <td>10</td>
+                <td><span class="pill danger">Low Stock</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Purchase Order Screen -->
+      <section class="screen hidden" id="screen-po">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Purchase Orders</h3>
+              <p class="muted">Manage vendor procurement orders and delivery schedules.</p>
+            </div>
+            <button type="button" class="erp-btn primary" data-id="btn-new-po" id="btn-new-po">
+              + New Purchase Order
+            </button>
+          </div>
+
+          <div id="po-toast" class="po-toast hidden"></div>
+
+          <table class="erp-table">
+            <thead>
+              <tr>
+                <th>PO #</th>
+                <th>Vendor</th>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Delivery Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="po-table-body">
+              <tr>
+                <td>PO-2026-001</td>
+                <td>Apex Supply Co.</td>
+                <td>Shipping Labels (Roll)</td>
+                <td>50</td>
+                <td>2026-12-18</td>
+                <td><span class="pill ok">Approved</span></td>
+              </tr>
+              <tr>
+                <td>PO-2026-002</td>
+                <td>NorthStar Logistics</td>
+                <td>Cardboard Cartons (M)</td>
+                <td>200</td>
+                <td>2026-12-20</td>
+                <td><span class="pill ok">Approved</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Accounting / Settings Placeholder Screens -->
+      <section class="screen hidden" id="screen-accounting">
+        <div class="panel">
+          <h3>Accounting &amp; Payables</h3>
+          <p>Invoices and vendor settlements appear here.</p>
+        </div>
+      </section>
+
+      <section class="screen hidden" id="screen-settings">
+        <div class="panel">
+          <h3>Workspace Settings</h3>
+          <p>Approval workflows and tax profiles are configured here.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Purchase Order Creation Modal (Popup + Scrollable Form) -->
+  <div class="modal-overlay hidden" id="po-modal" data-id="po-modal">
+    <div class="modal-dialog">
+      <div class="modal-top">
+        <h3>Create Purchase Order</h3>
+        <button type="button" class="icon-close" id="btn-close-po-modal" data-id="po-close-btn">×</button>
+      </div>
+
+      <form id="po-form" class="modal-scroll-body">
+        <div class="form-row">
+          <label for="po-vendor">Vendor *</label>
+          <select id="po-vendor" data-id="po-vendor">
+            <option value="">-- Select Vendor --</option>
+            <option value="Apex Supply Co.">Apex Supply Co.</option>
+            <option value="NorthStar Logistics">NorthStar Logistics</option>
+            <option value="Global Packaging Ltd.">Global Packaging Ltd.</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="table-form-head">
+            <label>Order Line Items *</label>
+            <button type="button" class="erp-btn secondary btn-sm" id="btn-add-po-row" data-id="btn-add-po-row">
+              + Add Item Row
+            </button>
+          </div>
+          <table class="line-items-table">
+            <thead>
+              <tr>
+                <th>Item / SKU</th>
+                <th style="width: 78px;">Qty</th>
+                <th style="width: 96px;">Unit Price</th>
+                <th style="width: 34px;"></th>
+              </tr>
+            </thead>
+            <tbody id="po-lines-body" data-table-group="po-lines">
+              <tr data-row>
+                <td><input type="text" data-field="item" placeholder="e.g. Barcode Scanner" /></td>
+                <td><input type="number" data-field="qty" min="0" placeholder="0" /></td>
+                <td><input type="number" data-field="price" min="0" step="0.01" placeholder="0.00" /></td>
+                <td><button type="button" class="row-remove-btn" title="Remove row">×</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-row">
+          <label for="po-notes">Receiving Notes</label>
+          <textarea id="po-notes" data-id="po-notes" rows="3" placeholder="Optional dock or packaging instructions"></textarea>
+        </div>
+
+        <div class="form-divider">Scheduling &amp; Cost Allocation</div>
+
+        <div class="form-row">
+          <label for="po-delivery-date">Expected Delivery Date *</label>
+          <input id="po-delivery-date" data-id="po-delivery-date" type="date" />
+        </div>
+
+        <div class="form-row">
+          <label for="po-cost-center">Cost Center</label>
+          <select id="po-cost-center" data-id="po-cost-center">
+            <option value="WH-MAIN">WH-MAIN (Central Warehouse)</option>
+            <option value="OPS-RETAIL">OPS-RETAIL (Store Replenishment)</option>
+          </select>
+        </div>
+
+        <div class="modal-footer-actions">
+          <button type="button" class="erp-btn secondary" id="btn-cancel-po" data-id="po-cancel-btn">
+            Cancel
+          </button>
+          <button type="button" class="erp-btn primary" id="btn-save-po" data-id="po-save-btn">
+            Save Purchase Order
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="application.js"></script>
+</body>
+</html>

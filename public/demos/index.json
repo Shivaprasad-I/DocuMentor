@@ -1,0 +1,8 @@
+[
+  {
+    "id": "erp-purchase-order",
+    "title": "Acme ERP (Inventory & Purchase Orders)",
+    "description": "Demonstrates menus, submenus, popups, scrollable forms, and consequence-based validation.",
+    "path": "demos/erp-purchase-order"
+  }
+]

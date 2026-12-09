@@ -1,0 +1,24 @@
+{
+  "id": "erp-purchase-order",
+  "title": "Acme ERP",
+  "description": "Mock ERP screens for Inventory Management & Purchase Orders",
+  "files": {
+    "html": "application.html",
+    "css": "application.css",
+    "js": "application.js"
+  },
+  "flows": [
+    {
+      "id": "create-po",
+      "title": "Create a Purchase Order",
+      "description": "Navigate to Purchase Orders, open the creation popup, fill required fields, and save.",
+      "file": "flows/create-po.json"
+    },
+    {
+      "id": "review-stock",
+      "title": "Check Low-Stock Items",
+      "description": "Reuses the exact same application.html/css/js for a second walkthrough.",
+      "file": "flows/review-stock.json"
+    }
+  ]
+}

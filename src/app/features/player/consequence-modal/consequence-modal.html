@@ -1,0 +1,45 @@
+<div class="modal-backdrop">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="consequence-title">
+    <div class="modal-header">
+      <div class="header-badge">Mistake Caught by Instruction Layer</div>
+      <h2 id="consequence-title">
+        Missing Details on "{{ consequence().stepTitle }}"
+      </h2>
+      <p class="subtitle">
+        Even if the screen allowed you to proceed, here is what was missed and the real-world consequence:
+      </p>
+    </div>
+
+    <ul class="violation-list">
+      @for (item of consequence().violations; track item.field) {
+        <li class="violation-item">
+          <div class="violation-top">
+            <strong>{{ item.label }}</strong>
+            <span class="source-pill" [class.app-source]="item.source === 'application'">
+              {{ item.source === 'application' ? 'App Validation' : 'Instruction Rule' }}
+            </span>
+          </div>
+          <div class="violation-msg">{{ item.message }}</div>
+          <div class="consequence-box">
+            <span class="consequence-label">Consequence:</span>
+            <span>{{ item.consequence }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" (click)="restartFlow.emit()">
+        Restart Flow
+      </button>
+      <div class="right-actions">
+        <button type="button" class="btn btn-ghost" (click)="continueAnyway.emit()">
+          Continue Anyway
+        </button>
+        <button type="button" class="btn btn-primary" (click)="dismissToFix.emit()">
+          Dismiss & Fix Fields
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

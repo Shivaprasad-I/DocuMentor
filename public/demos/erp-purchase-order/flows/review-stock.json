@@ -1,0 +1,28 @@
+{
+  "flowId": "review-stock",
+  "title": "Check Low-Stock Items",
+  "description": "Demonstrates reusing the exact same application.html/.css/.js for a different use case.",
+  "steps": [
+    {
+      "id": "open-inventory",
+      "title": "Open Inventory Management",
+      "target": "[data-id=\"menu-inventory\"]",
+      "instruction": null,
+      "advanceOn": "click"
+    },
+    {
+      "id": "open-stock-levels",
+      "title": "Select Stock Levels",
+      "target": "[data-id=\"submenu-stock\"]",
+      "instruction": "Inspect warehouse inventory counts across SKUs.",
+      "advanceOn": "click"
+    },
+    {
+      "id": "filter-low-stock",
+      "title": "Filter Low Stock Only",
+      "target": "[data-id=\"btn-filter-low-stock\"]",
+      "instruction": "Isolate SKUs that have fallen below their reorder point.",
+      "advanceOn": "click"
+    }
+  ]
+}
