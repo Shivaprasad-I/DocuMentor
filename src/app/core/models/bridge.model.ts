@@ -39,9 +39,16 @@ export interface BridgeUserActionEvent {
   appErrors: Array<{ field: string; message: string }>;
 }
 
+export interface BridgeErrorDetail {
+  selector: string;
+  label: string;
+  message: string;
+  consequence: string;
+}
+
 export type HostToBridgeCommand =
   | { type: 'VD_SET_TARGET'; selector: string | null; highlightColor?: string }
-  | { type: 'VD_HIGHLIGHT_ERRORS'; selectors: string[] }
+  | { type: 'VD_HIGHLIGHT_ERRORS'; errors: BridgeErrorDetail[] }
   | { type: 'VD_CLEAR_ERRORS' }
   | { type: 'VD_SCROLL_TO_TARGET'; selector: string };
 

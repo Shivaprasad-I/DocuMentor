@@ -126,12 +126,6 @@
             </li>
           }
         </ol>
-
-        <div class="sidebar-footer">
-          <div class="stat-pill" [class.has-mistakes]="mistakes().length > 0">
-            Mistakes Caught: <strong>{{ mistakes().length }}</strong>
-          </div>
-        </div>
       } @else if (loading()) {
         <div class="empty-side">Loading demo bundle...</div>
       }

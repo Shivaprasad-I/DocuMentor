@@ -146,7 +146,12 @@ export class PlayerEffects {
         if (violations.length > 0) {
           this.bridge.sendCommand({
             type: 'VD_HIGHLIGHT_ERRORS',
-            selectors: violations.map((v) => v.field),
+            errors: violations.map((v) => ({
+              selector: v.field,
+              label: v.label,
+              message: v.message,
+              consequence: v.consequence,
+            })),
           });
 
           return of(

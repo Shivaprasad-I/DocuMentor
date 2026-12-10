@@ -11,6 +11,8 @@ export const VD_BRIDGE_SCRIPT = String.raw`
   window.__VD_BRIDGE_INSTALLED__ = true;
 
   var activeSelector = null;
+  var activeErrors = [];
+  var hoveredErrorTarget = null;
   var rafId = null;
 
   var baseCss = [
@@ -21,6 +23,39 @@ export const VD_BRIDGE_SCRIPT = String.raw`
     '@keyframes vd-error-pulse {',
     '  0%, 100% { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.35); }',
     '  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.18); }',
+    '}',
+    '#vd-error-tooltip {',
+    '  position: fixed;',
+    '  z-index: 2147483647;',
+    '  pointer-events: none;',
+    '  max-width: 290px;',
+    '  background: #0f172a;',
+    '  color: #f8fafc;',
+    '  border: 1px solid #ef4444;',
+    '  border-radius: 9px;',
+    '  padding: 9px 11px;',
+    '  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.34);',
+    '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;',
+    '  font-size: 12px;',
+    '  line-height: 1.4;',
+    '  display: none;',
+    '}',
+    '#vd-error-tooltip .vd-err-title {',
+    '  font-weight: 700;',
+    '  color: #fca5a5;',
+    '  margin-bottom: 2px;',
+    '}',
+    '#vd-error-tooltip .vd-err-msg {',
+    '  color: #f8fafc;',
+    '  margin-bottom: 5px;',
+    '}',
+    '#vd-error-tooltip .vd-err-conseq {',
+    '  background: rgba(245, 158, 11, 0.16);',
+    '  border-left: 2px solid #f59e0b;',
+    '  padding: 4px 7px;',
+    '  border-radius: 4px;',
+    '  color: #fde68a;',
+    '  font-size: 11.5px;',
     '}'
   ].join('\n');
 
@@ -138,9 +173,17 @@ export const VD_BRIDGE_SCRIPT = String.raw`
     ].join('\n');
   }
 
-  function applyErrorHighlight(selectors) {
-    if (!selectors || !selectors.length) {
+  function applyErrorHighlight(errors) {
+    activeErrors = Array.isArray(errors) ? errors : [];
+    if (!activeErrors.length) {
       errorStyleEl.textContent = '';
+      hideErrorTooltip();
+      return;
+    }
+    var selectors = activeErrors.map(function (e) { return e.selector; }).filter(Boolean);
+    if (!selectors.length) {
+      errorStyleEl.textContent = '';
+      hideErrorTooltip();
       return;
     }
     errorStyleEl.textContent = [
@@ -151,6 +194,74 @@ export const VD_BRIDGE_SCRIPT = String.raw`
       '  animation: vd-error-pulse 1.4s ease-in-out infinite !important;',
       '}'
     ].join('\n');
+  }
+
+  function ensureErrorTooltip() {
+    var tip = document.getElementById('vd-error-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'vd-error-tooltip';
+      var titleEl = document.createElement('div');
+      titleEl.className = 'vd-err-title';
+      var msgEl = document.createElement('div');
+      msgEl.className = 'vd-err-msg';
+      var conseqEl = document.createElement('div');
+      conseqEl.className = 'vd-err-conseq';
+      tip.appendChild(titleEl);
+      tip.appendChild(msgEl);
+      tip.appendChild(conseqEl);
+      (document.body || document.documentElement).appendChild(tip);
+    }
+    return tip;
+  }
+
+  function hideErrorTooltip() {
+    hoveredErrorTarget = null;
+    var tip = document.getElementById('vd-error-tooltip');
+    if (tip) tip.style.display = 'none';
+  }
+
+  function findErrorMatch(target) {
+    if (!target || !activeErrors.length) return null;
+    for (var i = 0; i < activeErrors.length; i++) {
+      var err = activeErrors[i];
+      try {
+        var matchedEl = target.closest ? target.closest(err.selector) : null;
+        if (matchedEl) {
+          return { el: matchedEl, err: err };
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function showErrorTooltip(el, err) {
+    hoveredErrorTarget = { el: el, err: err };
+    var tip = ensureErrorTooltip();
+    tip.querySelector('.vd-err-title').textContent = err.label || 'Missed Field';
+    tip.querySelector('.vd-err-msg').textContent = err.message || '';
+    tip.querySelector('.vd-err-conseq').textContent = 'Consequence: ' + (err.consequence || '');
+    tip.style.display = 'block';
+    positionErrorTooltip(el, tip);
+  }
+
+  function positionErrorTooltip(el, tip) {
+    var rect = el.getBoundingClientRect();
+    var tipRect = tip.getBoundingClientRect();
+    var gap = 8;
+
+    var top = rect.top - tipRect.height - gap;
+    if (top < 8) {
+      top = rect.bottom + gap;
+    }
+    var left = rect.left;
+    if (left + tipRect.width > window.innerWidth - 10) {
+      left = Math.max(10, window.innerWidth - tipRect.width - 10);
+    }
+    left = Math.max(10, left);
+
+    tip.style.top = top + 'px';
+    tip.style.left = left + 'px';
   }
 
   function emitTargetRect() {
@@ -406,7 +517,50 @@ export const VD_BRIDGE_SCRIPT = String.raw`
     });
   }, true);
 
-  document.addEventListener('scroll', scheduleRectUpdate, true);
+  document.addEventListener('mouseover', function (event) {
+    if (!activeErrors.length) return;
+    var match = findErrorMatch(event.target);
+    if (match) {
+      showErrorTooltip(match.el, match.err);
+    } else if (document.activeElement) {
+      var focusedMatch = findErrorMatch(document.activeElement);
+      if (focusedMatch) {
+        showErrorTooltip(focusedMatch.el, focusedMatch.err);
+      } else {
+        hideErrorTooltip();
+      }
+    } else {
+      hideErrorTooltip();
+    }
+  }, true);
+
+  document.addEventListener('focusin', function (event) {
+    if (!activeErrors.length) return;
+    var match = findErrorMatch(event.target);
+    if (match) {
+      showErrorTooltip(match.el, match.err);
+    }
+  }, true);
+
+  document.addEventListener('focusout', function () {
+    setTimeout(function () {
+      if (!activeErrors.length) return;
+      var focusedMatch = document.activeElement ? findErrorMatch(document.activeElement) : null;
+      if (!focusedMatch) {
+        hideErrorTooltip();
+      }
+    }, 20);
+  }, true);
+
+  document.addEventListener('scroll', function () {
+    scheduleRectUpdate();
+    if (hoveredErrorTarget && hoveredErrorTarget.el) {
+      var tip = document.getElementById('vd-error-tooltip');
+      if (tip && tip.style.display === 'block') {
+        positionErrorTooltip(hoveredErrorTarget.el, tip);
+      }
+    }
+  }, true);
   window.addEventListener('resize', scheduleRectUpdate);
 
   var mutationObserver = new MutationObserver(scheduleRectUpdate);
@@ -428,7 +582,7 @@ export const VD_BRIDGE_SCRIPT = String.raw`
         scheduleRectUpdate();
         break;
       case 'VD_HIGHLIGHT_ERRORS':
-        applyErrorHighlight(data.selectors || []);
+        applyErrorHighlight(data.errors || []);
         break;
       case 'VD_CLEAR_ERRORS':
         applyErrorHighlight([]);
