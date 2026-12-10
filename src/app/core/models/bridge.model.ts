@@ -48,6 +48,8 @@ export interface BridgeErrorDetail {
 
 export type HostToBridgeCommand =
   | { type: 'VD_SET_TARGET'; selector: string | null; highlightColor?: string }
+  | { type: 'VD_SET_TRAINING_MODE'; enabled: boolean }
+  | { type: 'VD_ACTION_VERDICT'; valid: boolean }
   | { type: 'VD_HIGHLIGHT_ERRORS'; errors: BridgeErrorDetail[] }
   | { type: 'VD_CLEAR_ERRORS' }
   | { type: 'VD_SCROLL_TO_TARGET'; selector: string };

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { EMPTY, filter, map, of, switchMap, tap, withLatestFrom } from 'rxjs';
+import { EMPTY, map, of, switchMap, tap, withLatestFrom } from 'rxjs';
 import { IframeBridgeService } from '../../core/bridge/iframe-bridge.service';
 import { ValidationService } from '../../core/engine/validation.service';
 import { PlayerActions } from './player.actions';
@@ -59,9 +59,14 @@ export class PlayerEffects {
         ),
         tap(([, step, bridgeReady, mode]) => {
           if (!bridgeReady) return;
+          const isTraining = mode === 'guided';
+          this.bridge.sendCommand({
+            type: 'VD_SET_TRAINING_MODE',
+            enabled: isTraining,
+          });
           this.bridge.sendCommand({
             type: 'VD_SET_TARGET',
-            selector: mode === 'guided' ? (step?.target ?? null) : null,
+            selector: isTraining ? (step?.target ?? null) : null,
           });
         }),
       ),
@@ -144,6 +149,7 @@ export class PlayerEffects {
         );
 
         if (violations.length > 0) {
+          this.bridge.sendCommand({ type: 'VD_ACTION_VERDICT', valid: false });
           this.bridge.sendCommand({
             type: 'VD_HIGHLIGHT_ERRORS',
             errors: violations.map((v) => ({
@@ -165,6 +171,7 @@ export class PlayerEffects {
           );
         }
 
+        this.bridge.sendCommand({ type: 'VD_ACTION_VERDICT', valid: true });
         this.bridge.sendCommand({ type: 'VD_CLEAR_ERRORS' });
         const isLastStep = stepIndex + 1 >= flow.steps.length;
         return of(
@@ -172,28 +179,6 @@ export class PlayerEffects {
             ? PlayerActions.flowCompleted()
             : PlayerActions.advanceStep(),
         );
-      }),
-    ),
-  );
-
-  /**
-   * When user clicks "Continue Anyway" after seeing consequences,
-   * clear error highlights and advance to the next step (or complete).
-   */
-  continuePastConsequence$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(PlayerActions.continuePastConsequence),
-      withLatestFrom(
-        this.store.select(selectActiveFlow),
-        this.store.select(playerFeature.selectCurrentStepIndex),
-      ),
-      filter(([_, flow]) => Boolean(flow)),
-      map(([, flow, stepIndex]) => {
-        this.bridge.sendCommand({ type: 'VD_CLEAR_ERRORS' });
-        const isLastStep = stepIndex + 1 >= flow!.steps.length;
-        return isLastStep
-          ? PlayerActions.flowCompleted()
-          : PlayerActions.advanceStep();
       }),
     ),
   );

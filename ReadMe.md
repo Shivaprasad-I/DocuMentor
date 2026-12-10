@@ -1,6 +1,6 @@
-# InteractiveDocumentor
+# DocuMentor
 
-> **Learn software by making mistakes — without real-world consequences.**
+> **Document + Mentor — Learn software by making mistakes, without real-world consequences.**
 
 ---
 
@@ -10,7 +10,7 @@ You know how when you buy a product from IKEA that needs assembling, IKEA gives 
 
 In software as well, people hate going through static documentation, even with screenshots, or sitting through information-heavy screen recordings hoping they understood the feature.
 
-**InteractiveDocumentor** gamifies software documentation by letting people play around inside a safe, surface-level replica of your application, **let them make mistakes**, and show them **real-world consequences** when critical steps or fields are missed — all without anyone's involvement.
+**DocuMentor** gamifies software documentation by letting people play around inside a safe, surface-level replica of your application, **let them make mistakes**, and show them **real-world consequences** when critical steps or fields are missed — all without anyone's involvement.
 
 ---
 
@@ -39,7 +39,7 @@ Open `http://localhost:4200` in your browser. It ships with the **Acme ERP (Inve
 2. Adding multiple line items in the editable table, scrolling down, and clicking **Save Purchase Order** with missing fields to see the **Consequence Modal** in action.
 
 Other useful commands:
-- `npm run build` — Production build (`dist/visual-documentor`)
+- `npm run build` — Production build (`dist/docu-mentor`)
 - `npm test` — Run Vitest unit tests
 
 ---

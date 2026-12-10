@@ -119,62 +119,71 @@
   if (closePoBtn) closePoBtn.addEventListener('click', closeModal);
   if (cancelPoBtn) cancelPoBtn.addEventListener('click', closeModal);
 
-  // Deliberately permissive save handler: allows saving even if fields or line rows are incomplete,
-  // so VisualDocumentor's Instruction Layer can catch missed cells & show consequences.
+  function performPoSave() {
+    const vendor = document.getElementById('po-vendor').value.trim();
+    const deliveryDate = document.getElementById('po-delivery-date').value.trim();
+
+    const lineRows = poLinesBody
+      ? Array.from(poLinesBody.querySelectorAll('tr[data-row]'))
+      : [];
+
+    let totalQty = 0;
+    let anyInvalidLine = lineRows.length === 0;
+    const itemNames = [];
+
+    lineRows.forEach((tr) => {
+      const itemVal = tr.querySelector('[data-field="item"]')?.value.trim() || '';
+      const qtyVal = Number(tr.querySelector('[data-field="qty"]')?.value || 0);
+      const priceVal = Number(tr.querySelector('[data-field="price"]')?.value || 0);
+      if (!itemVal || qtyVal <= 0 || priceVal <= 0) {
+        anyInvalidLine = true;
+      }
+      if (itemVal) itemNames.push(itemVal);
+      if (qtyVal > 0) totalQty += qtyVal;
+    });
+
+    const poNumber = 'PO-2026-00' + poCounter++;
+    const row = document.createElement('tr');
+    const hasMissing = !vendor || !deliveryDate || anyInvalidLine;
+
+    const summaryItem =
+      itemNames.length > 1
+        ? itemNames[0] + ' (+' + (itemNames.length - 1) + ' more)'
+        : itemNames[0] || '<em>No items</em>';
+
+    row.innerHTML =
+      '<td>' + poNumber + '</td>' +
+      '<td>' + (vendor || '<em>Unassigned</em>') + '</td>' +
+      '<td>' + summaryItem + '</td>' +
+      '<td>' + totalQty + '</td>' +
+      '<td>' + (deliveryDate || '<em>Not set</em>') + '</td>' +
+      '<td><span class="pill ' + (hasMissing ? 'draft' : 'ok') + '">' +
+      (hasMissing ? 'Incomplete Draft' : 'Submitted') +
+      '</span></td>';
+
+    if (poTableBody) poTableBody.prepend(row);
+    if (kpiPoCount) kpiPoCount.textContent = String(poCounter - 1);
+
+    if (poToast) {
+      poToast.textContent = 'Saved ' + poNumber + ' (' + lineRows.length + ' line item(s)) to Purchase Orders list.';
+      poToast.classList.remove('hidden');
+    }
+
+    if (poForm) poForm.reset();
+    resetLineRows();
+    closeModal();
+  }
+
+  // In Training Mode (window.VD.trainingMode === true), wait for DocuMentor's validation verdict
+  // so the modal stays open with red highlights & tooltips until the user fixes missed fields.
+  // When opened standalone in a browser or in Sandbox/Test mode, behave like the original app.
   if (savePoBtn) {
     savePoBtn.addEventListener('click', () => {
-      const vendor = document.getElementById('po-vendor').value.trim();
-      const deliveryDate = document.getElementById('po-delivery-date').value.trim();
-
-      const lineRows = poLinesBody
-        ? Array.from(poLinesBody.querySelectorAll('tr[data-row]'))
-        : [];
-
-      let totalQty = 0;
-      let anyInvalidLine = lineRows.length === 0;
-      const itemNames = [];
-
-      lineRows.forEach((tr) => {
-        const itemVal = tr.querySelector('[data-field="item"]')?.value.trim() || '';
-        const qtyVal = Number(tr.querySelector('[data-field="qty"]')?.value || 0);
-        const priceVal = Number(tr.querySelector('[data-field="price"]')?.value || 0);
-        if (!itemVal || qtyVal <= 0 || priceVal <= 0) {
-          anyInvalidLine = true;
-        }
-        if (itemVal) itemNames.push(itemVal);
-        if (qtyVal > 0) totalQty += qtyVal;
-      });
-
-      const poNumber = 'PO-2026-00' + poCounter++;
-      const row = document.createElement('tr');
-      const hasMissing = !vendor || !deliveryDate || anyInvalidLine;
-
-      const summaryItem =
-        itemNames.length > 1
-          ? itemNames[0] + ' (+' + (itemNames.length - 1) + ' more)'
-          : itemNames[0] || '<em>No items</em>';
-
-      row.innerHTML =
-        '<td>' + poNumber + '</td>' +
-        '<td>' + (vendor || '<em>Unassigned</em>') + '</td>' +
-        '<td>' + summaryItem + '</td>' +
-        '<td>' + totalQty + '</td>' +
-        '<td>' + (deliveryDate || '<em>Not set</em>') + '</td>' +
-        '<td><span class="pill ' + (hasMissing ? 'draft' : 'ok') + '">' +
-        (hasMissing ? 'Incomplete Draft' : 'Submitted') +
-        '</span></td>';
-
-      if (poTableBody) poTableBody.prepend(row);
-      if (kpiPoCount) kpiPoCount.textContent = String(poCounter - 1);
-
-      if (poToast) {
-        poToast.textContent = 'Saved ' + poNumber + ' (' + lineRows.length + ' line item(s)) to Purchase Orders list.';
-        poToast.classList.remove('hidden');
+      if (window.VD && window.VD.trainingMode && typeof window.VD.runIfValid === 'function') {
+        window.VD.runIfValid(performPoSave);
+      } else {
+        performPoSave();
       }
-
-      if (poForm) poForm.reset();
-      resetLineRows();
-      closeModal();
     });
   }
 })();

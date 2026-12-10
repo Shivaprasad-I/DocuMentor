@@ -148,10 +148,6 @@ export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
     this.store.dispatch(PlayerActions.dismissConsequenceToFix());
   }
 
-  onContinueAnyway(): void {
-    this.store.dispatch(PlayerActions.continuePastConsequence());
-  }
-
   toggleLogDrawer(): void {
     this.showLogDrawer.update((v) => !v);
   }

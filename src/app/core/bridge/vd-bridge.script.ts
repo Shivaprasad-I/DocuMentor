@@ -13,7 +13,22 @@ export const VD_BRIDGE_SCRIPT = String.raw`
   var activeSelector = null;
   var activeErrors = [];
   var hoveredErrorTarget = null;
+  var pendingProceedFn = null;
   var rafId = null;
+
+  window.VD_TRAINING_MODE = false;
+  document.documentElement.setAttribute('data-vd-training', 'false');
+
+  window.VD = window.VD || {};
+  window.VD.trainingMode = false;
+  window.VD.runIfValid = function (proceedFn) {
+    if (typeof proceedFn !== 'function') return;
+    if (!window.VD_TRAINING_MODE) {
+      proceedFn();
+      return;
+    }
+    pendingProceedFn = proceedFn;
+  };
 
   var baseCss = [
     '@keyframes vd-pulse {',
@@ -580,6 +595,23 @@ export const VD_BRIDGE_SCRIPT = String.raw`
         activeSelector = data.selector || null;
         applyStepHighlight(activeSelector, data.highlightColor);
         scheduleRectUpdate();
+        break;
+      case 'VD_SET_TRAINING_MODE':
+        window.VD_TRAINING_MODE = Boolean(data.enabled);
+        window.VD.trainingMode = window.VD_TRAINING_MODE;
+        document.documentElement.setAttribute(
+          'data-vd-training',
+          window.VD_TRAINING_MODE ? 'true' : 'false'
+        );
+        break;
+      case 'VD_ACTION_VERDICT':
+        if (data.valid && typeof pendingProceedFn === 'function') {
+          var fn = pendingProceedFn;
+          pendingProceedFn = null;
+          fn();
+        } else {
+          pendingProceedFn = null;
+        }
         break;
       case 'VD_HIGHLIGHT_ERRORS':
         applyErrorHighlight(data.errors || []);

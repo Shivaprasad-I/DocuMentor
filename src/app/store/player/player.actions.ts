@@ -24,7 +24,6 @@ export const PlayerActions = createActionGroup({
     'Validation Failed': props<{ consequence: ConsequenceReport }>(),
     'Off Path Clicked': props<{ clickedSelector: string; expectedTitle: string }>(),
     'Dismiss Consequence To Fix': emptyProps(),
-    'Continue Past Consequence': emptyProps(),
     'Scroll To Target Requested': emptyProps(),
   },
 });

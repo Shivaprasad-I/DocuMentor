@@ -209,11 +209,5 @@ export const playerFeature = createFeature({
       status: 'playing',
       activeConsequence: null,
     })),
-
-    on(PlayerActions.continuePastConsequence, (state) => ({
-      ...state,
-      status: 'playing',
-      activeConsequence: null,
-    })),
   ),
 });

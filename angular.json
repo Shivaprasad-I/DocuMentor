@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "visual-documentor": {
+    "docu-mentor": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -59,10 +59,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "visual-documentor:build:production"
+              "buildTarget": "docu-mentor:build:production"
             },
             "development": {
-              "buildTarget": "visual-documentor:build:development"
+              "buildTarget": "docu-mentor:build:development"
             }
           },
           "defaultConfiguration": "development"

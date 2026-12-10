@@ -14,5 +14,4 @@ export class ConsequenceModalComponent {
 
   readonly dismissToFix = output<void>();
   readonly restartFlow = output<void>();
-  readonly continueAnyway = output<void>();
 }
