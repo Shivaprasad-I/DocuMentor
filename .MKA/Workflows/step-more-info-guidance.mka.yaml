@@ -1,0 +1,19 @@
+id: step-more-info-guidance
+intent: "Render per-step More Info markdown notes (with task checkboxes) in Play mode and highlight referenced form options/buttons in amber on the live page."
+workflow_nodes:
+  - workflow: "extension-bridge-connection"
+    note: "Sends VD_HIGHLIGHT_INFO commands to the active tab content script."
+  - file: "src/app/features/player/player-shell/player-shell.ts"
+    method: "toggleMoreInfo"
+    note: "Expands or collapses the More Info panel for a step and clears amber highlights on close."
+  - file: "src/app/features/player/player-shell/player-shell.ts"
+    method: "highlightMoreInfoItem"
+    note: "Sends VD_HIGHLIGHT_INFO with item locator metadata to highlight the field in amber."
+  - file: "src/app/shared/pipes/markdown.pipe.ts"
+    method: "transform"
+    note: "Converts markdown notes (headings, bold, lists, - [ ] / - [x] checkboxes) into SafeHtml."
+  - file: "extension/content-script.ts"
+    method: "applyInfoHighlight"
+    note: "Resolves target and stamps [data-vd-info-target] in amber (#d97706) with scroll-into-view."
+validation:
+  test_file: "src/app/shared/pipes/markdown.pipe.spec.ts"

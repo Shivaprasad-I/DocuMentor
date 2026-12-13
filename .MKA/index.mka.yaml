@@ -1,0 +1,27 @@
+project: "DocuMentor"
+version: 1.0
+workflows:
+  - id: bundle-loading
+    intent: "Load built-in demo bundles or user-selected local flow folders (manifest.json + flows/*.json) into the NgRx store."
+    path: "Workflows/bundle-loading.mka.yaml"
+  - id: extension-bridge-connection
+    intent: "Connect the MV3 Side Panel on-demand to the active browser tab, inject content-script.js via chrome.scripting, and exchange VD_* messages."
+    path: "Workflows/extension-bridge-connection.mka.yaml"
+  - id: flow-playback-and-highlighting
+    intent: "Guide users step-by-step through a flow with non-blocking in-page highlights, callouts, scroll hints, and click-to-advance progression."
+    path: "Workflows/flow-playback-and-highlighting.mka.yaml"
+  - id: form-validation-and-consequences
+    intent: "Evaluate form and table-row snapshots against step validation rules, highlight invalid fields with tooltips on the page, and display the consequence modal."
+    path: "Workflows/form-validation-and-consequences.mka.yaml"
+  - id: step-more-info-guidance
+    intent: "Render per-step More Info markdown notes (with task checkboxes) in Play mode and highlight referenced form options/buttons in amber on the live page."
+    path: "Workflows/step-more-info-guidance.mka.yaml"
+  - id: visual-element-picking
+    intent: "Enable interactive element selection on the live page while suppressing native control popups, snapping to interactive controls, and generating resilient CSS locators."
+    path: "Workflows/visual-element-picking.mka.yaml"
+  - id: create-and-edit-flow
+    intent: "Create, edit, reorder, and export multi-step flows with step More Info items, and launch Test Flow with a return path to the editor."
+    path: "Workflows/create-and-edit-flow.mka.yaml"
+  - id: extension-build-and-packaging
+    intent: "Build the MV3 CSP-safe Angular Side Panel bundle and compile background.ts and content-script.ts into dist/docu-mentor-extension/."
+    path: "Workflows/extension-build-and-packaging.mka.yaml"

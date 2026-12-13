@@ -1,0 +1,12 @@
+id: extension-build-and-packaging
+intent: "Build the MV3 CSP-safe Angular Side Panel bundle and compile background.ts and content-script.ts into dist/docu-mentor-extension/."
+workflow_nodes:
+  - file: "scripts/build-extension.mjs"
+    method: "copyStaticExtensionFiles"
+    note: "Copies Angular browser build and extension/manifest.json into dist/docu-mentor-extension."
+  - file: "extension/manifest.json"
+    note: "MV3 manifest defining side_panel, background service worker, and permissions without global content_scripts."
+  - file: "angular.json"
+    note: "Defines the 'extension' build configuration with inlineCritical: false for MV3 CSP compliance."
+  - file: "package.json"
+    note: "Exposes build:extension and watch:extension npm scripts."

@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MKA Workflow Specification",
+  "type": "object",
+  "required": ["id", "intent", "workflow_nodes"],
+  "properties": {
+    "id": { "type": "string", "description": "Unique identifier for this workflow." },
+    "intent": { "type": "string", "description": "Human-readable goal of this workflow." },
+    "workflow_nodes": {
+      "type": "array",
+      "description": "A flat collection of files and methods involved in this workflow.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string", "description": "Relative path to the source file." },
+          "workflow": { "type": "string", "description": "ID of another workflow to reference." },
+          "method": { "type": "string", "description": "Optional: Specific method name to target." },
+          "note": { "type": "string", "description": "Optional: Brief technical note about this node's role." }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "properties": {
+        "test_file": { "type": "string", "description": "Path to the primary test suite for this workflow." }
+      }
+    }
+  }
+}
