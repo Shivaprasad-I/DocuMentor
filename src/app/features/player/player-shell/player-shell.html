@@ -1,30 +1,47 @@
 <div class="shell extension-mode">
   <!-- Top Toolbar -->
   <header class="topbar">
-    <div class="brand">
-      <img src="favicon.svg" alt="DocuMentor" class="brand-logo" />
-      <div class="brand-name">DocuMentor</div>
-    </div>
-
-    <div class="toolbar-controls">
-      <div class="mode-switch" role="group" aria-label="Workspace view">
-        <button
-          type="button"
-          [class.active]="activeTab() === 'play'"
-          (click)="switchShellTab('play')"
-        >
-          Play
-        </button>
-        <button
-          type="button"
-          [class.active]="activeTab() === 'create'"
-          (click)="switchShellTab('create')"
-        >
-          + Create Flow
-        </button>
+    <div class="topbar-main">
+      <div class="brand">
+        <img src="favicon.svg" alt="DocuMentor" class="brand-logo" />
+        <div class="brand-name">DocuMentor</div>
       </div>
 
-      @if (activeTab() === 'play') {
+      <div class="topbar-right">
+        <div class="mode-switch" role="group" aria-label="Workspace view">
+          <button
+            type="button"
+            [class.active]="activeTab() === 'play'"
+            (click)="switchShellTab('play')"
+          >
+            Play
+          </button>
+          <button
+            type="button"
+            [class.active]="activeTab() === 'create'"
+            (click)="switchShellTab('create')"
+          >
+            + Create Flow
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-outline icon-btn"
+          [class.btn-active]="showLogDrawer()"
+          (click)="toggleLogDrawer()"
+          [title]="'Activity Log (' + activityLog().length + ')'"
+          aria-label="Toggle activity log"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    @if (activeTab() === 'play') {
+      <div class="toolbar-controls">
         <label class="control-group">
           <span>Bundle</span>
           <select [value]="activeBundle()?.id ?? ''" (change)="onSelectDemo($event)">
@@ -64,39 +81,11 @@
           />
         </label>
 
-        <div class="mode-switch" role="group" aria-label="Interaction mode">
-          <button
-            type="button"
-            [class.active]="mode() === 'guided'"
-            (click)="setMode('guided')"
-            title="Glows the next step while keeping the whole application interactive"
-          >
-            Guided
-          </button>
-          <button
-            type="button"
-            [class.active]="mode() === 'sandbox'"
-            (click)="setMode('sandbox')"
-            title="Hide step hints and try from memory (still catches mistakes & consequences)"
-          >
-            Sandbox
-          </button>
-        </div>
-
         <button type="button" class="btn btn-outline" (click)="resetFlow()">
           Reset
         </button>
-      }
-
-      <button
-        type="button"
-        class="btn btn-outline"
-        [class.btn-active]="showLogDrawer()"
-        (click)="toggleLogDrawer()"
-      >
-        Log ({{ activityLog().length }})
-      </button>
-    </div>
+      </div>
+    }
   </header>
 
   @if (bundleError(); as err) {
@@ -166,9 +155,50 @@
                   }
                 </span>
                 <div class="step-body">
-                  <div class="step-title">{{ step.title }}</div>
+                  <div class="step-title-row">
+                    <div class="step-title">{{ step.title }}</div>
+                    @if (step.moreInfo?.length) {
+                      <button
+                        type="button"
+                        class="step-info-icon-btn"
+                        [class.active]="isStepDetailsExpanded(step.id)"
+                        (click)="toggleStepDetails(step.id)"
+                        [title]="isStepDetailsExpanded(step.id) ? 'Hide field details' : 'Read more about options on this step'"
+                        aria-label="Read more"
+                      >
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10" />
+                          <path d="M12 16v-4M12 8h.01" />
+                        </svg>
+                      </button>
+                    }
+                  </div>
                   @if (step.instruction) {
                     <div class="step-desc">{{ step.instruction }}</div>
+                  }
+                  @if (step.moreInfo?.length && isStepDetailsExpanded(step.id)) {
+                    <div class="more-info-list">
+                      @for (item of step.moreInfo; track item.id) {
+                        <div
+                          class="more-info-item"
+                          [class.active]="activeInfoItemId() === item.id"
+                          (click)="inspectMoreInfoItem(item)"
+                        >
+                          <div class="more-info-head">
+                            <span class="more-info-title">{{ item.title }}</span>
+                            <span class="more-info-cue">
+                              {{ activeInfoItemId() === item.id ? 'Highlighted' : 'Highlight' }}
+                            </span>
+                          </div>
+                          @if (item.description) {
+                            <div
+                              class="step-details-box"
+                              [innerHTML]="item.description | simpleMarkdown"
+                            ></div>
+                          }
+                        </div>
+                      }
+                    </div>
                   }
                 </div>
               </li>

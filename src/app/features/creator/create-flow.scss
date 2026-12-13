@@ -7,6 +7,7 @@
 }
 .req { color: #dc2626; }
 .field-error { color: #dc2626; font-size: 11.5px; font-weight: 600; }
+.field-hint { color: #64748b; font-size: 11px; font-weight: 400; }
 .picker-section { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #334155; }
 .picker-header { display: flex; align-items: center; justify-content: space-between; }
 .match-badge { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #166534; &.warn { background: #fef3c7; color: #92400e; } }
@@ -33,4 +34,8 @@
 .row-actions { display: flex; gap: 3px;
   button { border: 1px solid #cbd5e1; background: #fff; border-radius: 4px; padding: 2px 5px; font-size: 11px; cursor: pointer; &:disabled { opacity: 0.4; cursor: default; } &.del { color: #dc2626; } }
 }
+.submenu-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.info-picker { background: #fffbeb; color: #b45309; border-color: #d97706; &.active { background: #d97706; color: #fff; } }
+.info-picked { background: #fffbeb; border-color: #fcd34d; .picked-label { color: #92400e; } code { background: #fef3c7; } }
+.info-num { background: #d97706; }
 .footer-actions { display: flex; gap: 8px; button { flex: 1; } }

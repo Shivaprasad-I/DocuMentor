@@ -12,7 +12,11 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { BridgeTransport } from '../../core/bridge/bridge-transport';
 import { PickedElementPayload } from '../../core/models/bridge.model';
-import { FlowDefinition, FlowStep } from '../../core/models/flow.model';
+import {
+  FlowDefinition,
+  FlowStep,
+  StepMoreInfoItem,
+} from '../../core/models/flow.model';
 
 @Component({
   selector: 'app-create-flow',
@@ -38,9 +42,20 @@ export class CreateFlowComponent implements OnDestroy {
   readonly targetError = signal<string | null>(null);
 
   readonly isPicking = signal(false);
+  readonly pickerMode = signal<'step' | 'info'>('step');
   readonly pickedElement = signal<PickedElementPayload | null>(null);
   readonly editingStepIndex = signal<number | null>(null);
   readonly steps = signal<FlowStep[]>([]);
+
+  // Separate "More Info" sub-menu state for the active step
+  readonly showMoreInfoMenu = signal(false);
+  readonly stepMoreInfoItems = signal<StepMoreInfoItem[]>([]);
+  readonly infoTitle = signal('');
+  readonly infoDescription = signal('');
+  readonly infoTitleError = signal<string | null>(null);
+  readonly infoTargetError = signal<string | null>(null);
+  readonly infoPickedElement = signal<PickedElementPayload | null>(null);
+  readonly editingInfoIndex = signal<number | null>(null);
 
   constructor() {
     effect(() => {
@@ -51,12 +66,20 @@ export class CreateFlowComponent implements OnDestroy {
       this.stepNameError.set(null);
       this.targetError.set(null);
       this.pickedElement.set(null);
+      this.resetMoreInfoEditor();
+      this.stepMoreInfoItems.set([]);
+      this.showMoreInfoMenu.set(false);
 
       if (flow) {
         this.existingFlowId = flow.flowId;
         this.flowTitle.set(flow.title);
         this.flowDescription.set(flow.description ?? '');
-        this.steps.set(flow.steps.map((s) => ({ ...s })));
+        this.steps.set(
+          flow.steps.map((s) => ({
+            ...s,
+            moreInfo: s.moreInfo ? s.moreInfo.map((m) => ({ ...m })) : undefined,
+          })),
+        );
       } else {
         this.existingFlowId = null;
         this.flowTitle.set('');
@@ -68,8 +91,14 @@ export class CreateFlowComponent implements OnDestroy {
     this.subs.add(
       this.bridge.elementPicked$.subscribe((payload) => {
         this.isPicking.set(false);
-        this.pickedElement.set(payload);
-        this.targetError.set(null);
+        if (this.pickerMode() === 'info') {
+          this.infoPickedElement.set(payload);
+          this.infoTargetError.set(null);
+          this.previewInfoTarget(payload);
+        } else {
+          this.pickedElement.set(payload);
+          this.targetError.set(null);
+        }
       }),
     );
 
@@ -84,17 +113,23 @@ export class CreateFlowComponent implements OnDestroy {
     if (this.isPicking()) {
       this.bridge.sendCommand({ type: 'VD_STOP_PICKER' });
     }
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
     this.subs.unsubscribe();
   }
 
-  togglePicker(): void {
-    if (this.isPicking()) {
+  togglePicker(mode: 'step' | 'info' = 'step'): void {
+    if (this.isPicking() && this.pickerMode() === mode) {
       this.isPicking.set(false);
       this.bridge.sendCommand({ type: 'VD_STOP_PICKER' });
       return;
     }
+    this.pickerMode.set(mode);
     this.isPicking.set(true);
-    this.targetError.set(null);
+    if (mode === 'info') {
+      this.infoTargetError.set(null);
+    } else {
+      this.targetError.set(null);
+    }
     this.bridge.sendCommand({ type: 'VD_START_PICKER' });
   }
 
@@ -108,6 +143,17 @@ export class CreateFlowComponent implements OnDestroy {
     });
   }
 
+  previewInfoTarget(item: PickedElementPayload | StepMoreInfoItem): void {
+    this.bridge.sendCommand({ type: 'VD_PREVIEW_TARGET', selector: null });
+    this.bridge.sendCommand({
+      type: 'VD_HIGHLIGHT_INFO',
+      selector: item.target,
+      targetText: item.targetText,
+      targetLabel: item.targetLabel,
+      targetFallbacks: item.targetFallbacks,
+    });
+  }
+
   clearSelection(): void {
     if (this.isPicking()) {
       this.isPicking.set(false);
@@ -118,6 +164,121 @@ export class CreateFlowComponent implements OnDestroy {
     this.bridge.sendCommand({ type: 'VD_PREVIEW_TARGET', selector: null });
   }
 
+  clearInfoSelection(): void {
+    if (this.isPicking()) {
+      this.isPicking.set(false);
+      this.bridge.sendCommand({ type: 'VD_STOP_PICKER' });
+    }
+    this.infoPickedElement.set(null);
+    this.infoTargetError.set(null);
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
+  }
+
+  openMoreInfoMenu(): void {
+    this.showMoreInfoMenu.set(true);
+    this.resetMoreInfoEditor();
+  }
+
+  closeMoreInfoMenu(): void {
+    if (this.isPicking()) {
+      this.isPicking.set(false);
+      this.bridge.sendCommand({ type: 'VD_STOP_PICKER' });
+    }
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
+    this.showMoreInfoMenu.set(false);
+    this.resetMoreInfoEditor();
+  }
+
+  private resetMoreInfoEditor(): void {
+    this.editingInfoIndex.set(null);
+    this.infoTitle.set('');
+    this.infoDescription.set('');
+    this.infoTitleError.set(null);
+    this.infoTargetError.set(null);
+    this.infoPickedElement.set(null);
+  }
+
+  cancelInfoEdit(): void {
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
+    this.resetMoreInfoEditor();
+  }
+
+  startEditInfoItem(index: number): void {
+    const item = this.stepMoreInfoItems()[index];
+    if (!item) return;
+    this.editingInfoIndex.set(index);
+    this.infoTitle.set(item.title);
+    this.infoDescription.set(item.description);
+    this.infoTitleError.set(null);
+    this.infoTargetError.set(null);
+    this.infoPickedElement.set({
+      target: item.target,
+      targetText: item.targetText,
+      targetLabel: item.targetLabel,
+      targetFallbacks: item.targetFallbacks,
+      previewLabel: item.targetText
+        ? `${item.target} ("${item.targetText}")`
+        : item.target,
+      matchCount: 1,
+      advanceOn: 'click',
+    });
+    this.previewInfoTarget(item);
+  }
+
+  saveInfoItem(): void {
+    const title = this.infoTitle().trim();
+    if (!title) {
+      this.infoTitleError.set('Option / field title is required.');
+      return;
+    }
+    this.infoTitleError.set(null);
+    const picked = this.infoPickedElement();
+    if (!picked) {
+      this.infoTargetError.set('Select the button or form field on the page.');
+      return;
+    }
+    this.infoTargetError.set(null);
+
+    const desc = this.infoDescription().trim();
+    const editIdx = this.editingInfoIndex();
+    if (editIdx !== null) {
+      const existing = this.stepMoreInfoItems()[editIdx];
+      const updated: StepMoreInfoItem = {
+        id: existing?.id ?? `info-${Date.now().toString(36)}`,
+        title,
+        target: picked.target,
+        targetText: picked.targetText,
+        targetLabel: picked.targetLabel,
+        targetFallbacks: picked.targetFallbacks,
+        description: desc,
+      };
+      this.stepMoreInfoItems.update((list) =>
+        list.map((m, idx) => (idx === editIdx ? updated : m)),
+      );
+    } else {
+      const created: StepMoreInfoItem = {
+        id: `info-${this.stepMoreInfoItems().length + 1}-${Date.now().toString(36)}`,
+        title,
+        target: picked.target,
+        targetText: picked.targetText,
+        targetLabel: picked.targetLabel,
+        targetFallbacks: picked.targetFallbacks,
+        description: desc,
+      };
+      this.stepMoreInfoItems.update((list) => [...list, created]);
+    }
+
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
+    this.resetMoreInfoEditor();
+  }
+
+  removeInfoItem(index: number): void {
+    if (this.editingInfoIndex() === index) {
+      this.resetMoreInfoEditor();
+    }
+    this.stepMoreInfoItems.update((list) => list.filter((_, i) => i !== index));
+  }
+
   startEditStep(index: number): void {
     const step = this.steps()[index];
     if (!step) return;
@@ -125,6 +286,9 @@ export class CreateFlowComponent implements OnDestroy {
     this.editingStepIndex.set(index);
     this.stepName.set(step.title);
     this.stepDescription.set(step.instruction ?? '');
+    this.stepMoreInfoItems.set(
+      step.moreInfo ? step.moreInfo.map((m) => ({ ...m })) : [],
+    );
     this.stepNameError.set(null);
     this.targetError.set(null);
     this.pickedElement.set({
@@ -145,6 +309,7 @@ export class CreateFlowComponent implements OnDestroy {
     this.editingStepIndex.set(null);
     this.stepName.set('');
     this.stepDescription.set('');
+    this.stepMoreInfoItems.set([]);
     this.stepNameError.set(null);
     this.clearSelection();
   }
@@ -155,17 +320,17 @@ export class CreateFlowComponent implements OnDestroy {
       this.stepNameError.set('Step name is required.');
       return;
     }
+    this.stepNameError.set(null);
 
     const picked = this.pickedElement();
     if (!picked) {
       this.targetError.set('Select a highlight target on the page first.');
       return;
     }
-
-    this.stepNameError.set(null);
     this.targetError.set(null);
 
     const desc = this.stepDescription().trim();
+    const moreInfo = this.stepMoreInfoItems();
     const editIdx = this.editingStepIndex();
 
     if (editIdx !== null) {
@@ -179,6 +344,7 @@ export class CreateFlowComponent implements OnDestroy {
         targetLabel: picked.targetLabel,
         targetFallbacks: picked.targetFallbacks,
         instruction: desc || null,
+        moreInfo: moreInfo.length > 0 ? moreInfo : undefined,
         advanceOn: picked.advanceOn,
       };
       this.steps.update((list) =>
@@ -195,6 +361,7 @@ export class CreateFlowComponent implements OnDestroy {
         targetLabel: picked.targetLabel,
         targetFallbacks: picked.targetFallbacks,
         instruction: desc || null,
+        moreInfo: moreInfo.length > 0 ? moreInfo : undefined,
         advanceOn: picked.advanceOn,
       };
       this.steps.update((list) => [...list, newStep]);
@@ -202,6 +369,7 @@ export class CreateFlowComponent implements OnDestroy {
 
     this.stepName.set('');
     this.stepDescription.set('');
+    this.stepMoreInfoItems.set([]);
     this.pickedElement.set(null);
     this.bridge.sendCommand({ type: 'VD_PREVIEW_TARGET', selector: null });
   }
@@ -245,6 +413,7 @@ export class CreateFlowComponent implements OnDestroy {
       this.isPicking.set(false);
       this.bridge.sendCommand({ type: 'VD_STOP_PICKER' });
     }
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
     this.flowReadyToTest.emit(this.buildFlowDefinition());
   }
 

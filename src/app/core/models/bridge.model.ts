@@ -96,6 +96,13 @@ export type HostToBridgeCommand =
       targetText?: string;
       targetLabel?: string;
       targetFallbacks?: string[];
+    }
+  | {
+      type: 'VD_HIGHLIGHT_INFO';
+      selector: string | null;
+      targetText?: string;
+      targetLabel?: string;
+      targetFallbacks?: string[];
     };
 
 export type BridgeToHostMessage =

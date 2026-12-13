@@ -85,6 +85,10 @@ declare global {
   0%, 100% { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.35); }
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.18); }
 }
+@keyframes vd-info-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.34), 0 0 16px rgba(217, 119, 6, 0.42); }
+  50% { box-shadow: 0 0 0 7px rgba(217, 119, 6, 0.16), 0 0 22px rgba(217, 119, 6, 0.62); }
+}
 #vd-error-tooltip {
   position: fixed;
   z-index: 2147483647;
@@ -215,6 +219,7 @@ declare global {
   ensureStyleTag('vd-base-style', baseCss);
   const stepStyleEl = ensureStyleTag('vd-step-style');
   const errorStyleEl = ensureStyleTag('vd-error-style');
+  const infoStyleEl = ensureStyleTag('vd-info-style');
 
   function post(message: BridgeToHostMessage): void {
     try {
@@ -624,9 +629,34 @@ declare global {
   outline: 3px solid ${accent} !important;
   outline-offset: 2px !important;
   animation: vd-pulse 1.6s ease-in-out infinite !important;
-  position: relative;
-  z-index: 2;
 }`;
+  }
+
+  function clearInfoHighlight(): void {
+    document.querySelectorAll('[data-vd-info-target="true"]').forEach((el) => {
+      el.removeAttribute('data-vd-info-target');
+    });
+    infoStyleEl.textContent = '';
+  }
+
+  function applyInfoHighlight(spec: TargetSpec | null): void {
+    clearInfoHighlight();
+    if (!spec) return;
+    const el = resolveTargetElement(spec);
+    if (!el) return;
+    el.setAttribute('data-vd-info-target', 'true');
+    infoStyleEl.textContent = `
+[data-vd-info-target="true"] {
+  outline: 3px solid #d97706 !important;
+  outline-offset: 2px !important;
+  background-color: rgba(254, 243, 199, 0.35) !important;
+  animation: vd-info-pulse 1.6s ease-in-out infinite !important;
+}`;
+    el.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+      inline: 'center',
+    });
   }
 
   function applyErrorHighlight(errors: BridgeErrorDetail[]): void {
@@ -1114,8 +1144,9 @@ ${selectors.join(', ')} {
       candidates.push({ selector: base, targetLabel: labelText });
     }
 
-    // 3. Reusable tag/semantic classes + visible text
-    const visibleText = normalizeText(el.textContent);
+    // 3. Reusable tag/semantic classes + visible text (skip form controls like <select> whose textContent is all <option>s)
+    const isFormControlTag = tag === 'input' || tag === 'select' || tag === 'textarea';
+    const visibleText = isFormControlTag ? '' : normalizeText(el.textContent);
     const semanticClasses = Array.from(el.classList || [])
       .filter(isSemanticClass)
       .slice(0, 2);
@@ -1218,11 +1249,15 @@ ${selectors.join(', ')} {
   }
 
   function snapInteractiveTarget(rawTarget: Element): Element {
-    return (
-      rawTarget.closest(
-        'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [data-id], [data-testid]',
-      ) || rawTarget
+    const interactive = rawTarget.closest(
+      'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [role="combobox"], [role="listbox"], [role="checkbox"], [role="switch"], [role="radio"], [contenteditable="true"]',
     );
+    if (interactive) return interactive;
+
+    const labelEl = rawTarget.closest('label');
+    if (labelEl?.control) return labelEl.control;
+
+    return rawTarget;
   }
 
   function handleUserAction(
@@ -1311,6 +1346,26 @@ ${selectors.join(', ')} {
     window.setTimeout(scheduleRectUpdate, 80);
   }
 
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (pickerActive) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (pickerActive) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
   document.addEventListener(
     'click',
     (e) => handleUserAction('click', e.target as Element | null, e),
@@ -1428,6 +1483,7 @@ ${selectors.join(', ')} {
     switch (cmd.type) {
       case 'VD_SET_TARGET':
         lastRectSignature = '';
+        clearInfoHighlight();
         activeHighlightColor = cmd.highlightColor;
         activeCalloutInfo =
           cmd.selector && cmd.stepTitle
@@ -1469,6 +1525,7 @@ ${selectors.join(', ')} {
         break;
       case 'VD_PREVIEW_TARGET':
         stopPicker();
+        clearInfoHighlight();
         activeCalloutInfo = null;
         activeHighlightSpec = cmd.selector
           ? {
@@ -1487,6 +1544,18 @@ ${selectors.join(', ')} {
             inline: 'center',
           });
         }
+        break;
+      case 'VD_HIGHLIGHT_INFO':
+        applyInfoHighlight(
+          cmd.selector
+            ? {
+                selector: cmd.selector,
+                targetText: cmd.targetText,
+                targetLabel: cmd.targetLabel,
+                targetFallbacks: cmd.targetFallbacks,
+              }
+            : null,
+        );
         break;
       case 'VD_SET_TRAINING_MODE':
         trainingMode = Boolean(cmd.enabled);

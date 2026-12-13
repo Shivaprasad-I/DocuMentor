@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { BridgeTransport } from '../../../core/bridge/bridge-transport';
-import { FlowDefinition } from '../../../core/models/flow.model';
+import {
+  FlowDefinition,
+  StepMoreInfoItem,
+} from '../../../core/models/flow.model';
+import { SimpleMarkdownPipe } from '../../../shared/pipes/markdown.pipe';
 import { BundlesActions } from '../../../store/bundles/bundles.actions';
 import { bundlesFeature } from '../../../store/bundles/bundles.reducer';
 import { PlayerActions, PlayerMode } from '../../../store/player/player.actions';
@@ -23,7 +27,12 @@ import { ConsequenceModalComponent } from '../consequence-modal/consequence-moda
 @Component({
   selector: 'app-player-shell',
   standalone: true,
-  imports: [CommonModule, ConsequenceModalComponent, CreateFlowComponent],
+  imports: [
+    CommonModule,
+    ConsequenceModalComponent,
+    CreateFlowComponent,
+    SimpleMarkdownPipe,
+  ],
   templateUrl: './player-shell.html',
   styleUrl: './player-shell.scss',
 })
@@ -35,6 +44,8 @@ export class PlayerShellComponent implements OnInit {
   readonly activeTab = signal<'play' | 'create'>('play');
   readonly flowToEdit = signal<FlowDefinition | null>(null);
   readonly isTestingCustomFlow = signal(false);
+  readonly expandedDetailsStepIds = signal<Set<string>>(new Set());
+  readonly activeInfoItemId = signal<string | null>(null);
 
   // Bundles store signals
   readonly demos = this.store.selectSignal(bundlesFeature.selectDemos);
@@ -115,6 +126,46 @@ export class PlayerShellComponent implements OnInit {
 
   toggleLogDrawer(): void {
     this.showLogDrawer.update((v) => !v);
+  }
+
+  isStepDetailsExpanded(stepId: string): boolean {
+    return this.expandedDetailsStepIds().has(stepId);
+  }
+
+  toggleStepDetails(stepId: string): void {
+    const currentlyExpanded = this.expandedDetailsStepIds().has(stepId);
+    this.expandedDetailsStepIds.update((prev) => {
+      const next = new Set(prev);
+      if (next.has(stepId)) {
+        next.delete(stepId);
+      } else {
+        next.add(stepId);
+      }
+      return next;
+    });
+    if (currentlyExpanded) {
+      this.clearInfoHighlight();
+    }
+  }
+
+  inspectMoreInfoItem(item: StepMoreInfoItem): void {
+    if (this.activeInfoItemId() === item.id) {
+      this.clearInfoHighlight();
+      return;
+    }
+    this.activeInfoItemId.set(item.id);
+    this.bridge.sendCommand({
+      type: 'VD_HIGHLIGHT_INFO',
+      selector: item.target,
+      targetText: item.targetText,
+      targetLabel: item.targetLabel,
+      targetFallbacks: item.targetFallbacks,
+    });
+  }
+
+  clearInfoHighlight(): void {
+    this.activeInfoItemId.set(null);
+    this.bridge.sendCommand({ type: 'VD_HIGHLIGHT_INFO', selector: null });
   }
 
   reconnectExtensionTab(): void {

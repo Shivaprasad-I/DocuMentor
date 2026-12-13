@@ -1,160 +1,270 @@
 <div class="creator-root">
-  <section class="card">
-    <h2>Flow Details</h2>
-    <label class="field">
-      <span>Flow Title</span>
-      <input
-        type="text"
-        placeholder="e.g. Create Purchase Order"
-        [ngModel]="flowTitle()"
-        (ngModelChange)="flowTitle.set($event)"
-      />
-    </label>
-    <label class="field">
-      <span>Flow Description (optional)</span>
-      <input
-        type="text"
-        placeholder="Brief summary of this walkthrough"
-        [ngModel]="flowDescription()"
-        (ngModelChange)="flowDescription.set($event)"
-      />
-    </label>
-  </section>
+  @if (showMoreInfoMenu()) {
+    <!-- Separate Menu for Creating/Editing More Info Items -->
+    <section class="card">
+      <div class="submenu-header">
+        <button type="button" class="btn-sm" (click)="closeMoreInfoMenu()">
+          ← Back to Step
+        </button>
+        <h2>More Info Items ({{ stepMoreInfoItems().length }})</h2>
+      </div>
 
-  <section class="card">
-    <h2>{{ editingStepIndex() !== null ? 'Edit Step #' + (editingStepIndex()! + 1) : 'Create Step' }}</h2>
+      <label class="field">
+        <span>Button / Form Option Name <strong class="req">*</strong></span>
+        <input
+          type="text"
+          placeholder="e.g. Payment Terms, Vendor Field"
+          [ngModel]="infoTitle()"
+          (ngModelChange)="infoTitle.set($event); infoTitleError.set(null)"
+        />
+        @if (infoTitleError(); as err) {
+          <span class="field-error">{{ err }}</span>
+        }
+      </label>
 
-    <label class="field">
-      <span>Step Name <strong class="req">*</strong></span>
-      <input
-        type="text"
-        placeholder="e.g. Click New Purchase Order"
-        [ngModel]="stepName()"
-        (ngModelChange)="stepName.set($event); stepNameError.set(null)"
-      />
-      @if (stepNameError(); as err) {
-        <span class="field-error">{{ err }}</span>
-      }
-    </label>
+      <div class="picker-section">
+        <div class="picker-header">
+          <span>Select Button / Form Option <strong class="req">*</strong></span>
+          @if (infoPickedElement(); as picked) {
+            <span class="match-badge" [class.warn]="picked.matchCount > 1">
+              {{ picked.matchCount === 1 ? 'Unique match' : picked.matchCount + ' matches' }}
+            </span>
+          }
+        </div>
 
-    <label class="field">
-      <span>Step Description (optional)</span>
-      <textarea
-        rows="2"
-        placeholder="Optional instructions for the learner (can be left empty)"
-        [ngModel]="stepDescription()"
-        (ngModelChange)="stepDescription.set($event)"
-      ></textarea>
-    </label>
-
-    <div class="picker-section">
-      <div class="picker-header">
-        <span>Highlight Target <strong class="req">*</strong></span>
-        @if (pickedElement(); as picked) {
-          <span
-            class="match-badge"
-            [class.warn]="picked.matchCount > 1"
+        @if (!infoPickedElement()) {
+          <button
+            type="button"
+            class="btn btn-picker info-picker"
+            [class.active]="isPicking() && pickerMode() === 'info'"
+            (click)="togglePicker('info')"
           >
-            {{ picked.matchCount === 1 ? 'Unique match' : picked.matchCount + ' matches' }}
-          </span>
+            {{ isPicking() && pickerMode() === 'info' ? 'Click option on page (Esc to cancel)...' : 'Select Option / Field on Page' }}
+          </button>
+        } @else if (infoPickedElement(); as picked) {
+          <div class="picked-card info-picked">
+            <div class="picked-label">{{ picked.previewLabel }}</div>
+            <div class="picked-meta">
+              <code>{{ picked.target }}</code>
+            </div>
+            <div class="picked-actions">
+              <button type="button" class="btn-sm" (click)="previewInfoTarget(picked)">
+                Preview Amber Cue
+              </button>
+              <button type="button" class="btn-sm btn-reselect" (click)="togglePicker('info')">
+                {{ isPicking() && pickerMode() === 'info' ? 'Cancel' : 'Reselect' }}
+              </button>
+              <button type="button" class="btn-sm btn-clear" (click)="clearInfoSelection()">
+                Reset Selection
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (infoTargetError(); as err) {
+          <span class="field-error">{{ err }}</span>
         }
       </div>
 
-      @if (!pickedElement()) {
-        <button
-          type="button"
-          class="btn btn-picker"
-          [class.active]="isPicking()"
-          (click)="togglePicker()"
-        >
-          {{ isPicking() ? 'Click an element on the page (Esc to cancel)...' : 'Select Highlighter on Page' }}
-        </button>
-      } @else if (pickedElement(); as picked) {
-        <div class="picked-card">
-          <div class="picked-label">{{ picked.previewLabel }}</div>
-          <div class="picked-meta">
-            <code>{{ picked.target }}</code>
-            @if (picked.targetText) {
-              <span> · text: "{{ picked.targetText }}"</span>
-            }
-            @if (picked.targetLabel) {
-              <span> · label: "{{ picked.targetLabel }}"</span>
-            }
-          </div>
-          <div class="picked-actions">
-            <button type="button" class="btn-sm" (click)="previewStepTarget(picked)">
-              Preview Cue
-            </button>
-            <button type="button" class="btn-sm btn-reselect" (click)="togglePicker()">
-              {{ isPicking() ? 'Cancel Reselect' : 'Reselect' }}
-            </button>
-            <button type="button" class="btn-sm btn-clear" (click)="clearSelection()">
-              Reset Selection
-            </button>
-          </div>
-        </div>
-      }
-
-      @if (targetError(); as err) {
-        <span class="field-error">{{ err }}</span>
-      }
-    </div>
-
-    <div class="footer-actions">
-      <button type="button" class="btn btn-primary" (click)="saveStep()">
-        {{ editingStepIndex() !== null ? 'Save Step Changes' : '+ Add Step to Flow' }}
-      </button>
-      @if (editingStepIndex() !== null) {
-        <button type="button" class="btn btn-outline" (click)="cancelStepEdit()">
-          Cancel Edit
-        </button>
-      }
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="steps-header">
-      <h2>Flow Steps ({{ steps().length }})</h2>
-    </div>
-
-    @if (steps().length === 0) {
-      <p class="empty-note">No steps added yet. Add your first step above.</p>
-    } @else {
-      <ol class="created-steps">
-        @for (step of steps(); track step.id; let i = $index) {
-          <li class="created-step" [class.editing]="editingStepIndex() === i">
-            <span class="num">{{ i + 1 }}</span>
-            <div class="info">
-              <div class="title">{{ step.title }}</div>
-              @if (step.instruction) {
-                <div class="desc">{{ step.instruction }}</div>
-              }
-              <div class="target-code">
-                <code>{{ step.target }}</code>
-                @if (step.targetText) {
-                  <span> · "{{ step.targetText }}"</span>
-                }
-              </div>
-            </div>
-            <div class="row-actions">
-              <button type="button" title="Edit step" (click)="startEditStep(i)">✎</button>
-              <button type="button" title="Preview highlight" (click)="previewStepTarget(step)">◎</button>
-              <button type="button" title="Move up" [disabled]="i === 0" (click)="moveStep(i, -1)">↑</button>
-              <button type="button" title="Move down" [disabled]="i === steps().length - 1" (click)="moveStep(i, 1)">↓</button>
-              <button type="button" title="Delete step" class="del" (click)="removeStep(i)">×</button>
-            </div>
-          </li>
-        }
-      </ol>
+      <label class="field">
+        <span>Explanation (Markdown supported)</span>
+        <textarea
+          rows="3"
+          placeholder="- **Net 30**: Standard 30-day invoice&#10;- **COD**: Pay on delivery"
+          [ngModel]="infoDescription()"
+          (ngModelChange)="infoDescription.set($event)"
+        ></textarea>
+      </label>
 
       <div class="footer-actions">
-        <button type="button" class="btn btn-primary" (click)="testFlowNow()">
-          Test Flow
+        <button type="button" class="btn btn-primary" (click)="saveInfoItem()">
+          {{ editingInfoIndex() !== null ? 'Save Info Changes' : '+ Add Info Item' }}
         </button>
-        <button type="button" class="btn btn-outline" (click)="exportFlowJson()">
-          Export JSON
-        </button>
+        @if (editingInfoIndex() !== null) {
+          <button type="button" class="btn btn-outline" (click)="cancelInfoEdit()">
+            Cancel
+          </button>
+        }
       </div>
-    }
-  </section>
+
+      @if (stepMoreInfoItems().length > 0) {
+        <ol class="created-steps">
+          @for (item of stepMoreInfoItems(); track item.id; let i = $index) {
+            <li class="created-step" [class.editing]="editingInfoIndex() === i">
+              <span class="num info-num">{{ i + 1 }}</span>
+              <div class="info">
+                <div class="title">{{ item.title }}</div>
+                <div class="target-code"><code>{{ item.target }}</code></div>
+              </div>
+              <div class="row-actions">
+                <button type="button" title="Edit info" (click)="startEditInfoItem(i)">✎</button>
+                <button type="button" title="Preview teal highlight" (click)="previewInfoTarget(item)">◎</button>
+                <button type="button" title="Delete info" class="del" (click)="removeInfoItem(i)">×</button>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  } @else {
+    <section class="card">
+      <h2>Flow Details</h2>
+      <label class="field">
+        <span>Flow Title</span>
+        <input
+          type="text"
+          placeholder="e.g. Create Purchase Order"
+          [ngModel]="flowTitle()"
+          (ngModelChange)="flowTitle.set($event)"
+        />
+      </label>
+      <label class="field">
+        <span>Flow Description (optional)</span>
+        <input
+          type="text"
+          placeholder="Brief summary of this walkthrough"
+          [ngModel]="flowDescription()"
+          (ngModelChange)="flowDescription.set($event)"
+        />
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>{{ editingStepIndex() !== null ? 'Edit Step #' + (editingStepIndex()! + 1) : 'Create Step' }}</h2>
+
+      <label class="field">
+        <span>Step Name <strong class="req">*</strong></span>
+        <input
+          type="text"
+          placeholder="e.g. Click New Purchase Order"
+          [ngModel]="stepName()"
+          (ngModelChange)="stepName.set($event); stepNameError.set(null)"
+        />
+        @if (stepNameError(); as err) {
+          <span class="field-error">{{ err }}</span>
+        }
+      </label>
+
+      <label class="field">
+        <span>Step Description (optional)</span>
+        <textarea
+          rows="2"
+          placeholder="Optional instructions for the learner (can be left empty)"
+          [ngModel]="stepDescription()"
+          (ngModelChange)="stepDescription.set($event)"
+        ></textarea>
+      </label>
+
+      <div class="picker-section">
+        <div class="picker-header">
+          <span>Highlight Target <strong class="req">*</strong></span>
+          @if (pickedElement(); as picked) {
+            <span class="match-badge" [class.warn]="picked.matchCount > 1">
+              {{ picked.matchCount === 1 ? 'Unique match' : picked.matchCount + ' matches' }}
+            </span>
+          }
+        </div>
+
+        @if (!pickedElement()) {
+          <button
+            type="button"
+            class="btn btn-picker"
+            [class.active]="isPicking() && pickerMode() === 'step'"
+            (click)="togglePicker('step')"
+          >
+            {{ isPicking() && pickerMode() === 'step' ? 'Click an element on the page (Esc to cancel)...' : 'Select Highlighter on Page' }}
+          </button>
+        } @else if (pickedElement(); as picked) {
+          <div class="picked-card">
+            <div class="picked-label">{{ picked.previewLabel }}</div>
+            <div class="picked-meta">
+              <code>{{ picked.target }}</code>
+              @if (picked.targetText) {
+                <span> · text: "{{ picked.targetText }}"</span>
+              }
+              @if (picked.targetLabel) {
+                <span> · label: "{{ picked.targetLabel }}"</span>
+              }
+            </div>
+            <div class="picked-actions">
+              <button type="button" class="btn-sm" (click)="previewStepTarget(picked)">
+                Preview Cue
+              </button>
+              <button type="button" class="btn-sm btn-reselect" (click)="togglePicker('step')">
+                {{ isPicking() && pickerMode() === 'step' ? 'Cancel Reselect' : 'Reselect' }}
+              </button>
+              <button type="button" class="btn-sm btn-clear" (click)="clearSelection()">
+                Reset Selection
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (targetError(); as err) {
+          <span class="field-error">{{ err }}</span>
+        }
+      </div>
+
+      <button type="button" class="btn btn-outline full" (click)="openMoreInfoMenu()">
+        + More Info for Fields / Options ({{ stepMoreInfoItems().length }})
+      </button>
+
+      <div class="footer-actions">
+        <button type="button" class="btn btn-primary" (click)="saveStep()">
+          {{ editingStepIndex() !== null ? 'Save Step Changes' : '+ Add Step to Flow' }}
+        </button>
+        @if (editingStepIndex() !== null) {
+          <button type="button" class="btn btn-outline" (click)="cancelStepEdit()">
+            Cancel Edit
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="steps-header">
+        <h2>Flow Steps ({{ steps().length }})</h2>
+      </div>
+
+      @if (steps().length === 0) {
+        <p class="empty-note">No steps added yet. Add your first step above.</p>
+      } @else {
+        <ol class="created-steps">
+          @for (step of steps(); track step.id; let i = $index) {
+            <li class="created-step" [class.editing]="editingStepIndex() === i">
+              <span class="num">{{ i + 1 }}</span>
+              <div class="info">
+                <div class="title">{{ step.title }}</div>
+                @if (step.instruction) {
+                  <div class="desc">{{ step.instruction }}</div>
+                }
+                <div class="target-code">
+                  <code>{{ step.target }}</code>
+                  @if (step.moreInfo?.length) {
+                    <span> · {{ step.moreInfo!.length }} info item(s)</span>
+                  }
+                </div>
+              </div>
+              <div class="row-actions">
+                <button type="button" title="Edit step" (click)="startEditStep(i)">✎</button>
+                <button type="button" title="Preview highlight" (click)="previewStepTarget(step)">◎</button>
+                <button type="button" title="Move up" [disabled]="i === 0" (click)="moveStep(i, -1)">↑</button>
+                <button type="button" title="Move down" [disabled]="i === steps().length - 1" (click)="moveStep(i, 1)">↓</button>
+                <button type="button" title="Delete step" class="del" (click)="removeStep(i)">×</button>
+              </div>
+            </li>
+          }
+        </ol>
+
+        <div class="footer-actions">
+          <button type="button" class="btn btn-primary" (click)="testFlowNow()">
+            Test Flow
+          </button>
+          <button type="button" class="btn btn-outline" (click)="exportFlowJson()">
+            Export JSON
+          </button>
+        </div>
+      }
+    </section>
+  }
 </div>

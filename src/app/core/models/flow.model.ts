@@ -18,6 +18,16 @@ export interface TableValidationRule {
   rowRules?: StepValidationRule[];
 }
 
+export interface StepMoreInfoItem {
+  id: string;
+  title: string;
+  target: string;
+  targetText?: string;
+  targetLabel?: string;
+  targetFallbacks?: string[];
+  description: string;
+}
+
 export interface FlowStep {
   id: string;
   title: string;
@@ -26,6 +36,7 @@ export interface FlowStep {
   targetLabel?: string;
   targetFallbacks?: string[];
   instruction?: string | null;
+  moreInfo?: StepMoreInfoItem[];
   advanceOn: 'click' | 'submit';
   waitForVisible?: boolean;
   validations?: StepValidationRule[];
