@@ -11,6 +11,7 @@ export const PlayerActions = createActionGroup({
   source: 'Player',
   events: {
     'Start Flow': props<{ flowId: string }>(),
+    'Clear Flow': emptyProps(),
     'Reset Flow': emptyProps(),
     'Set Mode': props<{ mode: PlayerMode }>(),
     'Go To Step': props<{ stepIndex: number }>(),

@@ -22,6 +22,9 @@ export interface FlowStep {
   id: string;
   title: string;
   target: string;
+  targetText?: string;
+  targetLabel?: string;
+  targetFallbacks?: string[];
   instruction?: string | null;
   advanceOn: 'click' | 'submit';
   waitForVisible?: boolean;

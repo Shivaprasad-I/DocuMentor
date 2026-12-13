@@ -61,33 +61,38 @@ export const playerFeature = createFeature({
   name: 'player',
   reducer: createReducer(
     initialState,
-    on(BundlesActions.loadBundleSuccess, (state, { bundle }) => {
-      const firstFlowId = bundle.flows[0]?.flowId ?? null;
-      return {
-        ...state,
-        activeFlowId: firstFlowId,
-        currentStepIndex: 0,
-        status: firstFlowId ? ('playing' as const) : ('idle' as const),
-        bridgeReady: false,
-        iframeRevision: state.iframeRevision + 1,
-        targetStatus: null,
-        activeConsequence: null,
-        mistakes: [],
-        activityLog: appendLog(
-          state.activityLog,
-          'Bundle Loaded',
-          `${bundle.title} (${bundle.flows.length} flow${bundle.flows.length === 1 ? '' : 's'})`,
-          'info',
-        ),
-      };
-    }),
+    on(BundlesActions.loadBundleSuccess, (state, { bundle }) => ({
+      ...state,
+      activeFlowId: null,
+      currentStepIndex: 0,
+      status: 'idle' as const,
+      iframeRevision: state.iframeRevision + 1,
+      targetStatus: null,
+      activeConsequence: null,
+      mistakes: [],
+      activityLog: appendLog(
+        state.activityLog,
+        'Bundle Loaded',
+        `${bundle.title} (${bundle.flows.length} flow${bundle.flows.length === 1 ? '' : 's'})`,
+        'info',
+      ),
+    })),
+
+    on(PlayerActions.clearFlow, (state) => ({
+      ...state,
+      activeFlowId: null,
+      currentStepIndex: 0,
+      status: 'idle' as const,
+      targetStatus: null,
+      activeConsequence: null,
+      mistakes: [],
+    })),
 
     on(PlayerActions.startFlow, (state, { flowId }) => ({
       ...state,
       activeFlowId: flowId,
       currentStepIndex: 0,
       status: 'playing',
-      bridgeReady: false,
       iframeRevision: state.iframeRevision + 1,
       targetStatus: null,
       activeConsequence: null,
@@ -99,7 +104,6 @@ export const playerFeature = createFeature({
       ...state,
       currentStepIndex: 0,
       status: state.activeFlowId ? 'playing' : 'idle',
-      bridgeReady: false,
       iframeRevision: state.iframeRevision + 1,
       targetStatus: null,
       activeConsequence: null,

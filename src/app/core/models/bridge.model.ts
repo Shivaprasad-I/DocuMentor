@@ -46,15 +46,61 @@ export interface BridgeErrorDetail {
   consequence: string;
 }
 
+export interface PickedElementPayload {
+  target: string;
+  targetText?: string;
+  targetLabel?: string;
+  targetFallbacks?: string[];
+  previewLabel: string;
+  matchCount: number;
+  advanceOn: 'click' | 'submit';
+}
+
 export type HostToBridgeCommand =
-  | { type: 'VD_SET_TARGET'; selector: string | null; highlightColor?: string }
+    | {
+      type: 'VD_SET_TARGET';
+      selector: string | null;
+      stepTarget?: string | null;
+      targetText?: string;
+      targetLabel?: string;
+      targetFallbacks?: string[];
+      stepTitle?: string;
+      stepInstruction?: string | null;
+      stepIndex?: number;
+      totalSteps?: number;
+      highlightColor?: string;
+      hasValidation?: boolean;
+      fieldSelectors?: string[];
+      tableSelectors?: Array<{
+        groupKey: string;
+        rowSelector: string;
+        fieldSelectors: Array<{ key: string; selector: string }>;
+      }>;
+    }
   | { type: 'VD_SET_TRAINING_MODE'; enabled: boolean }
   | { type: 'VD_ACTION_VERDICT'; valid: boolean }
   | { type: 'VD_HIGHLIGHT_ERRORS'; errors: BridgeErrorDetail[] }
   | { type: 'VD_CLEAR_ERRORS' }
-  | { type: 'VD_SCROLL_TO_TARGET'; selector: string };
+  | {
+      type: 'VD_SCROLL_TO_TARGET';
+      selector: string;
+      targetText?: string;
+      targetLabel?: string;
+      targetFallbacks?: string[];
+    }
+  | { type: 'VD_START_PICKER' }
+  | { type: 'VD_STOP_PICKER' }
+  | {
+      type: 'VD_PREVIEW_TARGET';
+      selector: string | null;
+      targetText?: string;
+      targetLabel?: string;
+      targetFallbacks?: string[];
+    };
 
 export type BridgeToHostMessage =
   | { type: 'VD_BRIDGE_READY' }
   | { type: 'VD_TARGET_RECT'; payload: TargetRectPayload }
-  | { type: 'VD_USER_ACTION'; payload: BridgeUserActionEvent };
+  | { type: 'VD_USER_ACTION'; payload: BridgeUserActionEvent }
+  | { type: 'VD_ELEMENT_PICKED'; payload: PickedElementPayload }
+  | { type: 'VD_PICKER_CANCELLED' };

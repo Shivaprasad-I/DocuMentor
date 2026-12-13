@@ -25,36 +25,21 @@ export class StaticBundleLoaderService extends BundleLoader {
       }),
       switchMap((basePath) =>
         this.http.get<BundleManifest>(`${basePath}/manifest.json`).pipe(
-          switchMap((manifest) => {
-            const html$ = this.http.get(`${basePath}/${manifest.files.html}`, {
-              responseType: 'text',
-            });
-            const css$ = this.http.get(`${basePath}/${manifest.files.css}`, {
-              responseType: 'text',
-            });
-            const js$ = this.http.get(`${basePath}/${manifest.files.js}`, {
-              responseType: 'text',
-            });
-            const flows$ = forkJoin(
+          switchMap((manifest) =>
+            forkJoin(
               manifest.flows.map((entry) =>
                 this.http.get<FlowDefinition>(`${basePath}/${entry.file}`),
               ),
-            );
-
-            return forkJoin({ html: html$, css: css$, js: js$, flows: flows$ }).pipe(
-              map(({ html, css, js, flows }) => ({
+            ).pipe(
+              map((flows) => ({
                 id: manifest.id,
                 title: manifest.title,
                 description: manifest.description,
                 source: 'static' as const,
-                baseHref: `${basePath}/`,
-                html,
-                css,
-                js,
                 flows,
               })),
-            );
-          }),
+            ),
+          ),
         ),
       ),
     );

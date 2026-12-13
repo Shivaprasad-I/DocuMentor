@@ -18,11 +18,6 @@ export interface BundleManifest {
   id: string;
   title: string;
   description?: string;
-  files: {
-    html: string;
-    css: string;
-    js: string;
-  };
   flows: FlowManifestEntry[];
 }
 
@@ -31,9 +26,5 @@ export interface AppBundle {
   title: string;
   description?: string;
   source: 'static' | 'local-folder';
-  baseHref?: string;
-  html: string;
-  css: string;
-  js: string;
   flows: FlowDefinition[];
 }

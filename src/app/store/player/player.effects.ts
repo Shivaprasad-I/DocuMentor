@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { EMPTY, map, of, switchMap, tap, withLatestFrom } from 'rxjs';
-import { IframeBridgeService } from '../../core/bridge/iframe-bridge.service';
+import { BridgeTransport } from '../../core/bridge/bridge-transport';
 import { ValidationService } from '../../core/engine/validation.service';
 import { PlayerActions } from './player.actions';
 import { playerFeature } from './player.reducer';
@@ -15,7 +15,7 @@ import {
 export class PlayerEffects {
   private readonly actions$ = inject(Actions);
   private readonly store = inject(Store);
-  private readonly bridge = inject(IframeBridgeService);
+  private readonly bridge = inject(BridgeTransport);
   private readonly validator = inject(ValidationService);
 
   bridgeReady$ = createEffect(() =>
@@ -46,6 +46,7 @@ export class PlayerEffects {
         ofType(
           PlayerActions.bridgeReady,
           PlayerActions.startFlow,
+          PlayerActions.clearFlow,
           PlayerActions.goToStep,
           PlayerActions.advanceStep,
           PlayerActions.flowCompleted,
@@ -53,11 +54,13 @@ export class PlayerEffects {
           PlayerActions.setMode,
         ),
         withLatestFrom(
+          this.store.select(selectActiveFlow),
           this.store.select(selectCurrentStep),
+          this.store.select(playerFeature.selectCurrentStepIndex),
           this.store.select(playerFeature.selectBridgeReady),
           this.store.select(playerFeature.selectMode),
         ),
-        tap(([, step, bridgeReady, mode]) => {
+        tap(([, flow, step, stepIndex, bridgeReady, mode]) => {
           if (!bridgeReady) return;
           const isTraining = mode === 'guided';
           this.bridge.sendCommand({
@@ -67,6 +70,28 @@ export class PlayerEffects {
           this.bridge.sendCommand({
             type: 'VD_SET_TARGET',
             selector: isTraining ? (step?.target ?? null) : null,
+            stepTarget: step?.target ?? null,
+            targetText: step?.targetText,
+            targetLabel: step?.targetLabel,
+            targetFallbacks: step?.targetFallbacks,
+            stepTitle: step?.title,
+            stepInstruction: step?.instruction ?? null,
+            stepIndex,
+            totalSteps: flow?.steps.length ?? 0,
+            hasValidation: Boolean(
+              (step?.validations?.length ?? 0) > 0 ||
+                (step?.tableValidations?.length ?? 0) > 0,
+            ),
+            fieldSelectors: step?.validations?.map((v) => v.field) ?? [],
+            tableSelectors:
+              step?.tableValidations?.map((tv) => ({
+                groupKey: tv.table,
+                rowSelector: `[data-table-group="${tv.table}"] [data-row], ${tv.table} tbody tr, ${tv.table} [data-row]`,
+                fieldSelectors: (tv.rowRules ?? []).map((r) => ({
+                  key: r.field,
+                  selector: `[data-field="${r.field}"], ${r.field}`,
+                })),
+              })) ?? [],
           });
         }),
       ),
@@ -83,6 +108,9 @@ export class PlayerEffects {
             this.bridge.sendCommand({
               type: 'VD_SCROLL_TO_TARGET',
               selector: step.target,
+              targetText: step.targetText,
+              targetLabel: step.targetLabel,
+              targetFallbacks: step.targetFallbacks,
             });
           }
         }),
@@ -95,6 +123,7 @@ export class PlayerEffects {
       this.actions$.pipe(
         ofType(
           PlayerActions.advanceStep,
+          PlayerActions.clearFlow,
           PlayerActions.resetFlow,
           PlayerActions.flowCompleted,
         ),

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "DocuMentor",
+  "version": "0.1.0",
+  "description": "Interactive software walkthroughs that teach by catching mistakes before real-world consequences happen.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "sidePanel",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "action": {
+    "default_title": "Open DocuMentor Side Panel"
+  }
+}

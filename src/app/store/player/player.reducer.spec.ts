@@ -8,9 +8,6 @@ describe('playerFeature reducer', () => {
     id: 'erp',
     title: 'Acme ERP',
     source: 'static',
-    html: '<button data-id="a">A</button>',
-    css: '',
-    js: '',
     flows: [
       {
         flowId: 'create-po',
@@ -33,17 +30,24 @@ describe('playerFeature reducer', () => {
     ],
   };
 
-  it('initializes active flow and playing status when a bundle loads', () => {
+  it('defaults activeFlowId to null when a bundle loads and starts on startFlow', () => {
     const initial = playerFeature.reducer(undefined, { type: '@@INIT' });
-    const next = playerFeature.reducer(
+    const loaded = playerFeature.reducer(
       initial,
       BundlesActions.loadBundleSuccess({ bundle: sampleBundle }),
     );
 
-    expect(next.activeFlowId).toBe('create-po');
-    expect(next.status).toBe('playing');
-    expect(next.currentStepIndex).toBe(0);
-    expect(next.iframeRevision).toBe(1);
+    expect(loaded.activeFlowId).toBeNull();
+    expect(loaded.status).toBe('idle');
+
+    const started = playerFeature.reducer(
+      loaded,
+      PlayerActions.startFlow({ flowId: 'create-po' }),
+    );
+
+    expect(started.activeFlowId).toBe('create-po');
+    expect(started.status).toBe('playing');
+    expect(started.currentStepIndex).toBe(0);
   });
 
   it('records mistakes and pauses on validation failure', () => {

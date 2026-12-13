@@ -32,23 +32,6 @@ export class BundlesEffects {
     ),
   );
 
-  // Automatically load the first available static demo when demos list loads
-  autoSelectFirstDemo$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(BundlesActions.loadDemosListSuccess),
-      switchMap(({ demos }) => {
-        if (!demos.length) {
-          return of(
-            BundlesActions.loadBundleFailure({
-              error: 'No demo bundles listed in demos/index.json.',
-            }),
-          );
-        }
-        return of(BundlesActions.loadStaticDemo({ demoId: demos[0].id }));
-      }),
-    ),
-  );
-
   loadStaticDemo$ = createEffect(() =>
     this.actions$.pipe(
       ofType(BundlesActions.loadStaticDemo),

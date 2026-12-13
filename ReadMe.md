@@ -29,18 +29,48 @@ In software as well, people hate going through static documentation, even with s
 
 ## Quick Start
 
+### 1. Build & Load the Extension
+
 ```bash
 npm install
-npm start
+npm run build:extension
 ```
 
-Open `http://localhost:4200` in your browser. It ships with the **Acme ERP (Inventory & Purchase Orders)** demo so you can try:
-1. Navigating **Inventory Management → Purchase Order → + New Purchase Order**.
-2. Adding multiple line items in the editable table, scrolling down, and clicking **Save Purchase Order** with missing fields to see the **Consequence Modal** in action.
+1. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
+2. Click **Load unpacked** and select `dist/docu-mentor-extension`.
+3. Open any target web app (or serve the included sample ERP page locally: `npx http-server public/demos/erp-purchase-order -p 4300` and open `http://localhost:4300/application.html`).
+4. Click the **DocuMentor** toolbar icon to open the Side Panel, pick a flow (or **Open Flows Folder**), and start walking through!
 
-Other useful commands:
-- `npm run build` — Production build (`dist/docu-mentor`)
-- `npm test` — Run Vitest unit tests
+---
+
+## Local Development, Testing & Debugging
+
+### Live Watch Build
+Run the extension in watch mode so edits to Angular UI, NgRx store, `content-script.ts`, or `background.ts` automatically rebuild `dist/docu-mentor-extension`:
+
+```bash
+npm run watch:extension
+```
+
+- **Side Panel / NgRx edits:** Just press `Ctrl+R` inside the Side Panel DevTools (no need to reload the whole extension).
+- **Content Script / Manifest edits:** Click the **Reload (↻)** button on the DocuMentor card in `chrome://extensions`, then refresh the target app tab.
+
+### Where to Debug in Chrome DevTools
+
+1. **Side Panel UI & NgRx State**
+   - Right-click anywhere inside the **DocuMentor Side Panel** → **Inspect**.
+   - Use the **Console**, **Network** (to verify `flows/*.json` loading), and **NgRx Log** drawer (or Redux DevTools) to trace every dispatched action and validation result.
+2. **Content Script (Highlights, Scroll Detection, Form Scraping, Capture-Phase Gate)**
+   - Open DevTools on the **target web page tab** (`F12`).
+   - Go to **Sources → Content scripts → DocuMentor** to set breakpoints directly inside `content-script.js` (inline sourcemaps are enabled in `watch:extension`).
+   - In the **Console** tab, switch the context dropdown (defaults to `top`) to **`DocuMentor`** if you want to inspect the Content Script's isolated world.
+3. **Background Service Worker**
+   - Go to `chrome://extensions` and click the **`service worker`** link on the DocuMentor card to inspect `background.js` logs.
+
+### Automated Unit Tests
+```bash
+npm test
+```
 
 ---
 

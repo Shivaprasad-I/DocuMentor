@@ -1,18 +1,13 @@
 import { CommonModule } from '@angular/common';
 import {
-  AfterViewInit,
   Component,
-  ElementRef,
-  OnDestroy,
   OnInit,
-  ViewChild,
-  computed,
   inject,
   signal,
 } from '@angular/core';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
-import { IframeBridgeService } from '../../../core/bridge/iframe-bridge.service';
+import { BridgeTransport } from '../../../core/bridge/bridge-transport';
+import { FlowDefinition } from '../../../core/models/flow.model';
 import { BundlesActions } from '../../../store/bundles/bundles.actions';
 import { bundlesFeature } from '../../../store/bundles/bundles.reducer';
 import { PlayerActions, PlayerMode } from '../../../store/player/player.actions';
@@ -21,35 +16,25 @@ import {
   selectActiveFlow,
   selectCurrentStep,
   selectProgressPercent,
-  selectTotalSteps,
 } from '../../../store/player/player.selectors';
+import { CreateFlowComponent } from '../../creator/create-flow';
 import { ConsequenceModalComponent } from '../consequence-modal/consequence-modal';
-import { StageOverlayComponent } from '../stage-overlay/stage-overlay';
 
 @Component({
   selector: 'app-player-shell',
   standalone: true,
-  imports: [CommonModule, StageOverlayComponent, ConsequenceModalComponent],
+  imports: [CommonModule, ConsequenceModalComponent, CreateFlowComponent],
   templateUrl: './player-shell.html',
   styleUrl: './player-shell.scss',
 })
-export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
+export class PlayerShellComponent implements OnInit {
   private readonly store = inject(Store);
-  private readonly bridge = inject(IframeBridgeService);
-  private readonly sanitizer = inject(DomSanitizer);
-
-  @ViewChild('stageContainer') stageContainerRef?: ElementRef<HTMLDivElement>;
-  @ViewChild('appIframe') set appIframeRef(
-    ref: ElementRef<HTMLIFrameElement> | undefined,
-  ) {
-    this.bridge.attachIframe(ref?.nativeElement ?? null);
-  }
-
-  private resizeObserver: ResizeObserver | null = null;
+  private readonly bridge = inject(BridgeTransport);
 
   readonly showLogDrawer = signal(false);
-  readonly stageWidth = signal(900);
-  readonly stageHeight = signal(640);
+  readonly activeTab = signal<'play' | 'create'>('play');
+  readonly flowToEdit = signal<FlowDefinition | null>(null);
+  readonly isTestingCustomFlow = signal(false);
 
   // Bundles store signals
   readonly demos = this.store.selectSignal(bundlesFeature.selectDemos);
@@ -63,15 +48,14 @@ export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly currentStepIndex = this.store.selectSignal(
     playerFeature.selectCurrentStepIndex,
   );
-  readonly totalSteps = this.store.selectSignal(selectTotalSteps);
   readonly progressPercent = this.store.selectSignal(selectProgressPercent);
   readonly status = this.store.selectSignal(playerFeature.selectStatus);
   readonly mode = this.store.selectSignal(playerFeature.selectMode);
-  readonly iframeRevision = this.store.selectSignal(
-    playerFeature.selectIframeRevision,
-  );
   readonly targetStatus = this.store.selectSignal(
     playerFeature.selectTargetStatus,
+  );
+  readonly bridgeReady = this.store.selectSignal(
+    playerFeature.selectBridgeReady,
   );
   readonly activeConsequence = this.store.selectSignal(
     playerFeature.selectActiveConsequence,
@@ -81,39 +65,17 @@ export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
     playerFeature.selectActivityLog,
   );
 
-  readonly safeSrcDoc = computed<SafeHtml | null>(() => {
-    const bundle = this.activeBundle();
-    if (!bundle) return null;
-    const stitched = this.bridge.stitchBundleHtml(bundle);
-    return this.sanitizer.bypassSecurityTrustHtml(stitched);
-  });
-
   ngOnInit(): void {
     this.store.dispatch(BundlesActions.loadDemosList());
   }
 
-  ngAfterViewInit(): void {
-    const container = this.stageContainerRef?.nativeElement;
-    if (!container) return;
-
-    this.resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        this.stageWidth.set(entry.contentRect.width);
-        this.stageHeight.set(entry.contentRect.height);
-      }
-    });
-    this.resizeObserver.observe(container);
-  }
-
-  ngOnDestroy(): void {
-    this.resizeObserver?.disconnect();
-    this.bridge.attachIframe(null);
-  }
-
   onSelectDemo(event: Event): void {
     const demoId = (event.target as HTMLSelectElement).value;
+    this.isTestingCustomFlow.set(false);
     if (demoId) {
       this.store.dispatch(BundlesActions.loadStaticDemo({ demoId }));
+    } else {
+      this.store.dispatch(PlayerActions.clearFlow());
     }
   }
 
@@ -121,12 +83,15 @@ export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
     const flowId = (event.target as HTMLSelectElement).value;
     if (flowId) {
       this.store.dispatch(PlayerActions.startFlow({ flowId }));
+    } else {
+      this.store.dispatch(PlayerActions.clearFlow());
     }
   }
 
   onLocalFolderPicked(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
+      this.isTestingCustomFlow.set(false);
       this.store.dispatch(BundlesActions.loadLocalFolder({ files: input.files }));
       input.value = '';
     }
@@ -150,5 +115,69 @@ export class PlayerShellComponent implements OnInit, AfterViewInit, OnDestroy {
 
   toggleLogDrawer(): void {
     this.showLogDrawer.update((v) => !v);
+  }
+
+  reconnectExtensionTab(): void {
+    this.bridge.connectActiveTab();
+  }
+
+  switchShellTab(tab: 'play' | 'create'): void {
+    this.activeTab.set(tab);
+    if (tab === 'create') {
+      this.flowToEdit.set(null);
+      this.store.dispatch(PlayerActions.clearFlow());
+      this.bridge.sendCommand({ type: 'VD_SET_TARGET', selector: null });
+      this.bridge.sendCommand({ type: 'VD_CLEAR_ERRORS' });
+    } else {
+      const step = this.currentStep();
+      const flow = this.activeFlow();
+      const isTraining = this.mode() === 'guided';
+      this.bridge.sendCommand({
+        type: 'VD_SET_TARGET',
+        selector: isTraining ? (step?.target ?? null) : null,
+        stepTarget: step?.target ?? null,
+        targetText: step?.targetText,
+        targetLabel: step?.targetLabel,
+        targetFallbacks: step?.targetFallbacks,
+        stepTitle: step?.title,
+        stepInstruction: step?.instruction ?? null,
+        stepIndex: this.currentStepIndex(),
+        totalSteps: flow?.steps.length ?? 0,
+      });
+    }
+  }
+
+  editCurrentFlow(): void {
+    const flow = this.activeFlow();
+    if (!flow) return;
+    this.flowToEdit.set(flow);
+    this.activeTab.set('create');
+    this.store.dispatch(PlayerActions.clearFlow());
+    this.bridge.sendCommand({ type: 'VD_SET_TARGET', selector: null });
+    this.bridge.sendCommand({ type: 'VD_CLEAR_ERRORS' });
+  }
+
+  onTestCreatedFlow(flow: FlowDefinition): void {
+    this.isTestingCustomFlow.set(true);
+    this.activeTab.set('play');
+    const existing = this.activeBundle();
+    const updatedFlows = existing
+      ? existing.flows.some((f) => f.flowId === flow.flowId)
+        ? existing.flows.map((f) => (f.flowId === flow.flowId ? flow : f))
+        : [...existing.flows, flow]
+      : [flow];
+
+    this.store.dispatch(
+      BundlesActions.loadBundleSuccess({
+        bundle: {
+          id: existing?.id ?? `custom-${flow.flowId}`,
+          title: existing?.title ?? flow.title,
+          description: existing?.description ?? flow.description,
+          source: existing?.source ?? 'local-folder',
+          flows: updatedFlows,
+        },
+      }),
+    );
+    this.store.dispatch(PlayerActions.startFlow({ flowId: flow.flowId }));
   }
 }

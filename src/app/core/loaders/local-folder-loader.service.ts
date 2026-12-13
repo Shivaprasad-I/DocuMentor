@@ -6,7 +6,7 @@ import { FlowDefinition } from '../models/flow.model';
 export class LocalFolderLoaderService {
   /**
    * Reads a local folder selected via <input type="file" webkitdirectory>
-   * containing manifest.json, application.html, application.css, application.js, and flows/*.json.
+   * containing manifest.json and flows/*.json.
    */
   async loadFromFileList(fileList: FileList): Promise<AppBundle> {
     const filesByRelativePath = new Map<string, File>();
@@ -25,20 +25,6 @@ export class LocalFolderLoaderService {
 
     const manifest = JSON.parse(await manifestFile.text()) as BundleManifest;
 
-    const htmlFile = filesByRelativePath.get(this.cleanPath(manifest.files.html));
-    const cssFile = filesByRelativePath.get(this.cleanPath(manifest.files.css));
-    const jsFile = filesByRelativePath.get(this.cleanPath(manifest.files.js));
-
-    if (!htmlFile) {
-      throw new Error(`Missing HTML file "${manifest.files.html}" in selected folder.`);
-    }
-
-    const [html, css, js] = await Promise.all([
-      htmlFile.text(),
-      cssFile ? cssFile.text() : Promise.resolve(''),
-      jsFile ? jsFile.text() : Promise.resolve(''),
-    ]);
-
     const flows: FlowDefinition[] = [];
     for (const flowEntry of manifest.flows) {
       const flowFile = filesByRelativePath.get(this.cleanPath(flowEntry.file));
@@ -53,9 +39,6 @@ export class LocalFolderLoaderService {
       title: manifest.title,
       description: manifest.description,
       source: 'local-folder',
-      html,
-      css,
-      js,
       flows,
     };
   }
