@@ -47,6 +47,7 @@ export interface FlowDefinition {
   flowId: string;
   title: string;
   description?: string;
+  framework?: string;
   steps: FlowStep[];
 }
 

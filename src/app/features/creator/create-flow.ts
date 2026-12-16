@@ -33,6 +33,7 @@ export class CreateFlowComponent implements OnDestroy {
   readonly flowReadyToTest = output<FlowDefinition>();
 
   private existingFlowId: string | null = null;
+  private lastFramework: string | undefined;
   readonly flowTitle = signal('');
   readonly flowDescription = signal('');
 
@@ -72,6 +73,7 @@ export class CreateFlowComponent implements OnDestroy {
 
       if (flow) {
         this.existingFlowId = flow.flowId;
+        this.lastFramework = flow.framework;
         this.flowTitle.set(flow.title);
         this.flowDescription.set(flow.description ?? '');
         this.steps.set(
@@ -82,6 +84,7 @@ export class CreateFlowComponent implements OnDestroy {
         );
       } else {
         this.existingFlowId = null;
+        this.lastFramework = undefined;
         this.flowTitle.set('');
         this.flowDescription.set('');
         this.steps.set([]);
@@ -91,6 +94,9 @@ export class CreateFlowComponent implements OnDestroy {
     this.subs.add(
       this.bridge.elementPicked$.subscribe((payload) => {
         this.isPicking.set(false);
+        if (payload.framework) {
+          this.lastFramework = payload.framework;
+        }
         if (this.pickerMode() === 'info') {
           this.infoPickedElement.set(payload);
           this.infoTargetError.set(null);
@@ -403,6 +409,7 @@ export class CreateFlowComponent implements OnDestroy {
       flowId: slug,
       title,
       description: desc || undefined,
+      ...(this.lastFramework ? { framework: this.lastFramework } : {}),
       steps: this.steps(),
     };
   }

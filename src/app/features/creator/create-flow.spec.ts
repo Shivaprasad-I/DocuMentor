@@ -180,4 +180,21 @@ describe('CreateFlowComponent', () => {
     expect(emittedFlow?.flowId).toBe('existing-flow');
     expect(emittedFlow?.steps.length).toBe(2);
   });
+
+  it('persists detected framework metadata from picked elements onto FlowDefinition', () => {
+    component.flowTitle.set('WiseJ Flow');
+    component.stepName.set('Click Add');
+    component.togglePicker('step');
+    bridge.pickedSubject.next({
+      target: '[name="btnAdd"]',
+      previewLabel: '<div> [name="btnAdd"]',
+      matchCount: 1,
+      advanceOn: 'click',
+      framework: 'qooxdoo',
+    });
+    component.saveStep();
+
+    const built = component.buildFlowDefinition();
+    expect(built.framework).toBe('qooxdoo');
+  });
 });

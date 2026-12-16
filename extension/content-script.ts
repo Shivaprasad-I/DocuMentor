@@ -3,9 +3,16 @@ import type {
   BridgeToHostMessage,
   FormFieldSnapshot,
   HostToBridgeCommand,
-  PickedElementPayload,
   TableRowSnapshot,
 } from '../src/app/core/models/bridge.model';
+import {
+  type TargetSpec,
+  buildElementDescriptor,
+  normalizeText,
+  resolveAllMatchingElements,
+  resolveTargetElement,
+} from '../src/app/core/picker/element-locator';
+import { resolveAdapter } from '../src/app/core/picker/adapters/registry';
 
 declare const chrome: {
   runtime: {
@@ -31,13 +38,6 @@ declare global {
 (function () {
   if (window.__VD_EXT_BRIDGE_INSTALLED__) return;
   window.__VD_EXT_BRIDGE_INSTALLED__ = true;
-
-  interface TargetSpec {
-    selector: string;
-    targetText?: string;
-    targetLabel?: string;
-    targetFallbacks?: string[];
-  }
 
   let activeHighlightSpec: TargetSpec | null = null;
   let activeHighlightColor: string | undefined;
@@ -340,70 +340,6 @@ declare global {
     }
 
     return { needsScroll: false, direction: null, containerRect: null };
-  }
-
-  function normalizeText(value: string | null | undefined): string {
-    return (value || '').replace(/\s+/g, ' ').trim();
-  }
-
-  function getAssociatedLabelText(el: Element): string {
-    if (
-      el instanceof HTMLInputElement ||
-      el instanceof HTMLSelectElement ||
-      el instanceof HTMLTextAreaElement
-    ) {
-      if (el.labels && el.labels.length > 0) {
-        return normalizeText(el.labels[0].textContent);
-      }
-    }
-    const wrappingLabel = el.closest('label');
-    if (wrappingLabel) {
-      return normalizeText(wrappingLabel.textContent);
-    }
-    const labelledBy = el.getAttribute('aria-labelledby');
-    if (labelledBy) {
-      const ref = document.getElementById(labelledBy);
-      if (ref) return normalizeText(ref.textContent);
-    }
-    return '';
-  }
-
-  function matchesTargetConstraints(el: Element, spec: TargetSpec): boolean {
-    if (spec.targetText) {
-      const text = normalizeText(el.textContent);
-      if (text !== spec.targetText && !text.toLowerCase().includes(spec.targetText.toLowerCase())) {
-        return false;
-      }
-    }
-    if (spec.targetLabel) {
-      const label = getAssociatedLabelText(el);
-      if (label !== spec.targetLabel && !label.toLowerCase().includes(spec.targetLabel.toLowerCase())) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function resolveAllMatchingElements(spec: TargetSpec | null): Element[] {
-    if (!spec || !spec.selector) return [];
-    const candidates = [spec.selector, ...(spec.targetFallbacks ?? [])];
-    for (const sel of candidates) {
-      if (!sel) continue;
-      try {
-        const nodes = Array.from(document.querySelectorAll(sel));
-        const filtered = nodes.filter((n) => matchesTargetConstraints(n, spec));
-        if (filtered.length > 0) {
-          return filtered;
-        }
-      } catch {
-        // Ignore malformed selector and try next fallback
-      }
-    }
-    return [];
-  }
-
-  function resolveTargetElement(spec: TargetSpec | null): Element | null {
-    return resolveAllMatchingElements(spec)[0] ?? null;
   }
 
   function clearStepStamp(): void {
@@ -1038,182 +974,6 @@ ${selectors.join(', ')} {
     return null;
   }
 
-  // ---- Visual Element Picker & Resilient Locator Generator ----
-
-  function isGeneratedId(id: string): boolean {
-    if (!id) return true;
-    if (/^:r[0-9a-z]+:$/i.test(id)) return true;
-    if (/^(mat|mui|ng|rc|radix|headlessui|ember|react)-?.*\d{2,}$/i.test(id)) return true;
-    if (/[0-9a-f]{8}-[0-9a-f]{4}/i.test(id)) return true;
-    if (/\d{4,}$/.test(id)) return true;
-    return false;
-  }
-
-  function escapeAttr(val: string): string {
-    return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  }
-
-  function isSemanticClass(cls: string): boolean {
-    if (!cls || cls.startsWith('vd-')) return false;
-    if (cls.length > 36) return false;
-    // Skip CSS-in-JS / Tailwind arbitrary / hashed classes
-    if (/^(css|sc|jss|makeStyles|Mui[A-Z].*-)-[a-zA-Z0-9]+$/.test(cls)) return false;
-    if (/[\[\]:\/!]/.test(cls)) return false;
-    return true;
-  }
-
-  function buildShortPath(el: Element): string {
-    const parts: string[] = [];
-    let cur: Element | null = el;
-    let depth = 0;
-
-    while (cur && cur !== document.body && cur !== document.documentElement && depth < 4) {
-      const id = cur.id;
-      if (id && !isGeneratedId(id)) {
-        parts.unshift(`#${CSS.escape(id)}`);
-        break;
-      }
-      const testId = cur.getAttribute('data-testid') || cur.getAttribute('data-id');
-      if (testId && depth > 0) {
-        const attr = cur.hasAttribute('data-testid') ? 'data-testid' : 'data-id';
-        parts.unshift(`[${attr}="${escapeAttr(testId)}"]`);
-        break;
-      }
-
-      const tag = cur.tagName.toLowerCase();
-      let seg = tag;
-      const parent = cur.parentElement;
-      if (parent) {
-        const sameTagSiblings = Array.from(parent.children).filter(
-          (c) => c.tagName === cur!.tagName,
-        );
-        if (sameTagSiblings.length > 1) {
-          seg += `:nth-of-type(${sameTagSiblings.indexOf(cur) + 1})`;
-        }
-      }
-      parts.unshift(seg);
-      cur = parent;
-      depth++;
-    }
-
-    return parts.join(' > ');
-  }
-
-  function buildElementDescriptor(el: Element): PickedElementPayload {
-    const tag = el.tagName.toLowerCase();
-    const fallbacks: string[] = [];
-    const candidates: Array<{ selector: string; targetText?: string; targetLabel?: string }> = [];
-
-    // 1. Stable semantic/test attributes
-    const priorityAttrs = [
-      'data-testid',
-      'data-cy',
-      'data-test',
-      'data-id',
-      'formcontrolname',
-      'name',
-      'aria-label',
-    ];
-    for (const attr of priorityAttrs) {
-      const val = el.getAttribute(attr);
-      if (val) {
-        candidates.push({ selector: `[${attr}="${escapeAttr(val)}"]` });
-      }
-    }
-
-    if (el.id && !isGeneratedId(el.id)) {
-      candidates.push({ selector: `#${CSS.escape(el.id)}` });
-    }
-
-    if (tag === 'a') {
-      const href = el.getAttribute('href');
-      if (href && href !== '#' && !href.startsWith('javascript:')) {
-        candidates.push({ selector: `a[href="${escapeAttr(href)}"]` });
-      }
-    }
-
-    // 2. Label-matched form control
-    const labelText = getAssociatedLabelText(el);
-    if (
-      labelText &&
-      labelText.length <= 60 &&
-      (tag === 'input' || tag === 'select' || tag === 'textarea')
-    ) {
-      const typeAttr = el.getAttribute('type');
-      const base = typeAttr ? `${tag}[type="${escapeAttr(typeAttr)}"]` : tag;
-      candidates.push({ selector: base, targetLabel: labelText });
-    }
-
-    // 3. Reusable tag/semantic classes + visible text (skip form controls like <select> whose textContent is all <option>s)
-    const isFormControlTag = tag === 'input' || tag === 'select' || tag === 'textarea';
-    const visibleText = isFormControlTag ? '' : normalizeText(el.textContent);
-    const semanticClasses = Array.from(el.classList || [])
-      .filter(isSemanticClass)
-      .slice(0, 2);
-    const classSuffix = semanticClasses.map((c) => `.${CSS.escape(c)}`).join('');
-    if (visibleText && visibleText.length <= 60) {
-      candidates.push({
-        selector: `${tag}${classSuffix}`,
-        targetText: visibleText,
-      });
-    }
-
-    // 4. Scoped structural path fallback
-    const pathSelector = buildShortPath(el);
-    if (pathSelector) {
-      candidates.push({ selector: pathSelector });
-    }
-
-    // Pick first unique candidate as primary, keep up to 3 fallbacks
-    let chosen = candidates[0] ?? { selector: pathSelector || tag };
-    let bestCount = 999;
-
-    for (const cand of candidates) {
-      const matches = resolveAllMatchingElements({
-        selector: cand.selector,
-        targetText: cand.targetText,
-        targetLabel: cand.targetLabel,
-      });
-      if (matches.length === 1 && matches[0] === el) {
-        chosen = cand;
-        bestCount = 1;
-        break;
-      }
-      if (matches.length > 0 && matches.length < bestCount && matches.includes(el)) {
-        chosen = cand;
-        bestCount = matches.length;
-      }
-    }
-
-    for (const cand of candidates) {
-      if (cand.selector !== chosen.selector && !fallbacks.includes(cand.selector)) {
-        fallbacks.push(cand.selector);
-        if (fallbacks.length >= 3) break;
-      }
-    }
-
-    const previewLabel =
-      visibleText && visibleText.length <= 40
-        ? `<${tag}> "${visibleText}"`
-        : labelText
-          ? `<${tag}> (${labelText})`
-          : `<${tag}> ${chosen.selector}`;
-
-    const isSubmit =
-      tag === 'form' ||
-      (tag === 'button' && el.getAttribute('type') === 'submit');
-
-    return {
-      target: chosen.selector,
-      targetText: chosen.targetText,
-      targetLabel: chosen.targetLabel,
-      targetFallbacks: fallbacks,
-      previewLabel,
-      matchCount: bestCount === 999 ? 1 : bestCount,
-      advanceOn: isSubmit ? 'submit' : 'click',
-    };
-  }
-
   function ensurePickerBadge(): HTMLDivElement {
     let badge = document.getElementById('vd-picker-badge') as HTMLDivElement | null;
     if (!badge) {
@@ -1248,18 +1008,6 @@ ${selectors.join(', ')} {
     vdLog('Picker stopped');
   }
 
-  function snapInteractiveTarget(rawTarget: Element): Element {
-    const interactive = rawTarget.closest(
-      'button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [role="combobox"], [role="listbox"], [role="checkbox"], [role="switch"], [role="radio"], [contenteditable="true"]',
-    );
-    if (interactive) return interactive;
-
-    const labelEl = rawTarget.closest('label');
-    if (labelEl?.control) return labelEl.control;
-
-    return rawTarget;
-  }
-
   function handleUserAction(
     eventType: 'click' | 'submit',
     rawTarget: EventTarget | null,
@@ -1272,9 +1020,10 @@ ${selectors.join(', ')} {
       if (eventType === 'click') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const picked = snapInteractiveTarget(rawTarget);
+        const adapter = resolveAdapter(document);
+        const picked = adapter.snapInteractiveTarget(rawTarget);
         stopPicker();
-        const descriptor = buildElementDescriptor(picked);
+        const descriptor = buildElementDescriptor(picked, adapter);
         activeHighlightSpec = {
           selector: descriptor.target,
           targetText: descriptor.targetText,
@@ -1381,15 +1130,16 @@ ${selectors.join(', ')} {
     (e) => {
       if (pickerActive && e.target instanceof Element) {
         if (e.target.id?.startsWith('vd-')) return;
-        const candidate = snapInteractiveTarget(e.target);
+        const candidate = resolveAdapter(document).snapInteractiveTarget(e.target);
         if (pickerHoverEl !== candidate) {
           clearPickerHover();
           pickerHoverEl = candidate;
           candidate.setAttribute('data-vd-picker-hover', 'true');
         }
         const badge = ensurePickerBadge();
-        const txt = normalizeText(candidate.textContent);
         const tag = candidate.tagName.toLowerCase();
+        const isFormControl = tag === 'input' || tag === 'select' || tag === 'textarea';
+        const txt = isFormControl ? '' : normalizeText(candidate.textContent);
         badge.textContent = txt && txt.length <= 32 ? `<${tag}> "${txt}"` : `<${tag}>`;
         const rect = candidate.getBoundingClientRect();
         badge.style.display = 'block';

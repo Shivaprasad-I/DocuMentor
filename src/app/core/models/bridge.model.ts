@@ -54,6 +54,7 @@ export interface PickedElementPayload {
   previewLabel: string;
   matchCount: number;
   advanceOn: 'click' | 'submit';
+  framework?: string;
 }
 
 export type HostToBridgeCommand =
